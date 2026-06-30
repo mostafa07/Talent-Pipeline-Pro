@@ -57,6 +57,9 @@ import {
   MAX_UPLOAD_LABEL,
   ALLOWED_TYPES_LABEL,
 } from "@/lib/uploadValidation";
+import { ResumeViewer } from "@/components/resume-viewer";
+import type { Resume } from "@workspace/api-client-react";
+import { Eye } from "lucide-react";
 
 export default function CandidateDetail() {
   const { id: idStr } = useParams();
@@ -91,7 +94,14 @@ export default function CandidateDetail() {
     linkedinUrl: "",
   });
   const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerResume, setViewerResume] = useState<Resume | null>(null);
   const { uploadFile, isUploading } = useUpload();
+
+  const openViewer = (resume: Resume) => {
+    setViewerResume(resume);
+    setViewerOpen(true);
+  };
 
   const openEdit = () => {
     if (!candidate) return;
@@ -523,7 +533,12 @@ export default function CandidateDetail() {
                         className="p-3 border rounded-lg bg-muted/20 space-y-3"
                       >
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3 overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => openViewer(resume)}
+                            className="flex items-center gap-3 overflow-hidden text-left rounded-md -m-1 p-1 hover:bg-muted/60 transition-colors"
+                            title="Open in viewer"
+                          >
                             <div className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
                               <FileText className="w-4 h-4" />
                             </div>
@@ -539,21 +554,32 @@ export default function CandidateDetail() {
                                 {format(new Date(resume.createdAt), "MMM d")}
                               </div>
                             </div>
-                          </div>
-                          {resume.fileUrl && (
-                            <a
-                              href={
-                                resume.fileUrl.startsWith("/objects/")
-                                  ? `/api/storage${resume.fileUrl}`
-                                  : resume.fileUrl
-                              }
-                              target="_blank"
-                              rel="noreferrer"
-                              className="p-2 text-muted-foreground hover:text-foreground"
+                          </button>
+                          <div className="flex items-center flex-shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openViewer(resume)}
+                              className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-primary hover:underline"
                             >
-                              <Download className="w-4 h-4" />
-                            </a>
-                          )}
+                              <Eye className="w-3.5 h-3.5" />
+                              View
+                            </button>
+                            {resume.fileUrl && (
+                              <a
+                                href={
+                                  resume.fileUrl.startsWith("/objects/")
+                                    ? `/api/storage${resume.fileUrl}`
+                                    : resume.fileUrl
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                                title="Download"
+                                className="p-2 text-muted-foreground hover:text-foreground"
+                              >
+                                <Download className="w-4 h-4" />
+                              </a>
+                            )}
+                          </div>
                         </div>
 
                         {hasParsed && (
@@ -913,6 +939,12 @@ export default function CandidateDetail() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ResumeViewer
+        resume={viewerResume}
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+      />
     </PageTransition>
   );
 }

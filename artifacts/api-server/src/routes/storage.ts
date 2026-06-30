@@ -137,6 +137,10 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
 
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
+    // Serve inline so embedded viewers (e.g. the in-app resume viewer) can
+    // render PDFs and text directly instead of forcing a download. Clients that
+    // want a download use the anchor `download` attribute, which overrides this.
+    res.setHeader("Content-Disposition", "inline");
 
     if (response.body) {
       const nodeStream = Readable.fromWeb(response.body as ReadableStream<Uint8Array>);

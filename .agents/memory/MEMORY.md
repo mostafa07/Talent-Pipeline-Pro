@@ -1,0 +1,1 @@
+- [Multi-tenant isolation](multi-tenant-isolation.md) — membership checks aren't enough; validate every cross-entity ID belongs to the same company/job on writes.

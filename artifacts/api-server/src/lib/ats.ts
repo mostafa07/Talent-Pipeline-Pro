@@ -1,0 +1,95 @@
+import type { Request, Response } from "express";
+import { db } from "@workspace/db";
+import {
+  membersTable,
+  jobsTable,
+  candidatesTable,
+  applicationsTable,
+} from "@workspace/db";
+import { and, eq } from "drizzle-orm";
+
+export function iso(value: Date | string | null | undefined): string {
+  if (!value) return new Date(0).toISOString();
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+export function isoNullable(
+  value: Date | string | null | undefined,
+): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+export function requireUserId(req: Request, res: Response): string | null {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return null;
+  }
+  return req.user.id;
+}
+
+export async function getMembership(userId: string, companyId: number) {
+  const rows = await db
+    .select()
+    .from(membersTable)
+    .where(
+      and(eq(membersTable.userId, userId), eq(membersTable.companyId, companyId)),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function requireMember(
+  req: Request,
+  res: Response,
+  companyId: number | null | undefined,
+): Promise<{ userId: string; role: string } | null> {
+  const userId = requireUserId(req, res);
+  if (!userId) return null;
+  if (!companyId) {
+    res.status(404).json({ error: "Not found" });
+    return null;
+  }
+  const member = await getMembership(userId, companyId);
+  if (!member) {
+    res.status(403).json({ error: "You are not a member of this company" });
+    return null;
+  }
+  return { userId, role: member.role };
+}
+
+export async function companyIdForJob(jobId: number): Promise<number | null> {
+  const rows = await db
+    .select({ companyId: jobsTable.companyId })
+    .from(jobsTable)
+    .where(eq(jobsTable.id, jobId))
+    .limit(1);
+  return rows[0]?.companyId ?? null;
+}
+
+export async function companyIdForCandidate(
+  candidateId: number,
+): Promise<number | null> {
+  const rows = await db
+    .select({ companyId: candidatesTable.companyId })
+    .from(candidatesTable)
+    .where(eq(candidatesTable.id, candidateId))
+    .limit(1);
+  return rows[0]?.companyId ?? null;
+}
+
+export async function companyIdForApplication(
+  applicationId: number,
+): Promise<{ companyId: number; jobId: number; candidateId: number } | null> {
+  const rows = await db
+    .select({
+      companyId: jobsTable.companyId,
+      jobId: applicationsTable.jobId,
+      candidateId: applicationsTable.candidateId,
+    })
+    .from(applicationsTable)
+    .innerJoin(jobsTable, eq(applicationsTable.jobId, jobsTable.id))
+    .where(eq(applicationsTable.id, applicationId))
+    .limit(1);
+  return rows[0] ?? null;
+}

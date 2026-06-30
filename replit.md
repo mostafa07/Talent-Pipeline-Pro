@@ -1,44 +1,63 @@
-# [Project name]
+# TalentFlow
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A multi-tenant applicant tracking system (ATS) SaaS. Recruiting teams manage job posts, candidates, and a Kanban hiring pipeline across separate company workspaces, with AI candidate analysis, notes, interviews, role-based feedback, and status-change emails.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080, proxied at `/api`)
+- `pnpm --filter @workspace/web run dev` — run the web frontend (proxied at `/`)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `DATABASE_URL`, `SESSION_SECRET`, Replit Auth vars, `AI_INTEGRATIONS_OPENAI_BASE_URL` / `AI_INTEGRATIONS_OPENAI_API_KEY`
+
+Run/restart apps via Replit workflows (`artifacts/api-server: API Server`, `artifacts/web: web`), not root `pnpm dev`.
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
+- API: Express 5; Auth: Replit Auth (OpenID Connect)
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- API codegen: Orval (from OpenAPI spec) → React Query hooks + Zod schemas
+- Frontend: React + Vite, wouter, dnd-kit (Kanban), shadcn/ui
+- AI: OpenAI integration (candidate analysis vs job requirements)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- API contract (source of truth): `lib/api-spec/openapi.yaml` → generates `@workspace/api-client-react` hooks and `@workspace/api-zod` schemas
+- DB schema: `lib/db/src/schema/ats.ts` (companies, members, jobs, stages, candidates, resumes, applications, notes, interviews, feedback, emails, activity) + `auth.ts`
+- Backend routes: `artifacts/api-server/src/routes/{companies,jobs,candidates,applications,dashboard,auth,health}.ts`; shared helpers in `artifacts/api-server/src/lib/ats.ts`
+- Frontend: `artifacts/web/src/` (pages, components, `lib/context.tsx` for active-company state)
+- Replit Auth web client: `lib/replit-auth-web`
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Multi-tenant: every ATS route enforces membership via `requireMember(companyId)`. Cross-entity writes (e.g. creating an application) validate that candidate and stage belong to the same company/job to prevent cross-tenant linkage.
+- Active company is client-side state (`AppProvider` + localStorage `talentflow_companyId`); company is resolved server-side from the entity, never trusted from the client for authorization.
+- Dates are serialized to ISO strings and `stages.isFinal` stored as integer 0/1 but returned as boolean — to match generated Zod schemas.
+- Auth uses `useAuth()` from `@workspace/replit-auth-web`; do NOT use the generated client for auth endpoints. Generic "Log in"/"Log out" labels.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Company workspaces with roles: admin, recruiter, interviewer
+- Job posts with custom pipeline stages; Kanban candidate board (drag-and-drop)
+- Candidates with resume history and profiles; multi-source applications
+- AI candidate analysis scoring a candidate against job requirements
+- Notes, interviews, and role-based feedback per application
+- Manual emails plus auto status-change emails on stage moves
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Do NOT run `pnpm dev` at the workspace root; use workflows. Verify with `typecheck`, not `build`.
+- After editing routes, restart the `artifacts/api-server: API Server` workflow — dev mode builds on start, so stale builds serve old code.
+- Email sending is currently mocked: rows are inserted into the `emails` table with status `sent` but nothing is actually delivered. Real delivery requires a provider (e.g. SendGrid) and the user's account/credentials.
+- After changing `lib/*`, run `pnpm run typecheck:libs` before leaf artifact checks.
+
+## User preferences
+
+- No emojis in the UI.
 
 ## Pointers
 

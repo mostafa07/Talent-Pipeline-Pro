@@ -3,13 +3,39 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: TalentFlow ATS API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: companies
+    description: Client company workspaces
+  - name: members
+    description: Company membership and roles
+  - name: jobs
+    description: Job posts
+  - name: stages
+    description: Pipeline stages (board columns)
+  - name: candidates
+    description: Candidate profiles
+  - name: applications
+    description: Candidate applications to jobs
+  - name: resumes
+    description: Candidate resumes
+  - name: notes
+    description: Application notes
+  - name: interviews
+    description: Interviews
+  - name: feedback
+    description: Interview feedback
+  - name: emails
+    description: Candidate emails
+  - name: dashboard
+    description: Dashboard and activity
 paths:
   /healthz:
     get:
@@ -24,7 +50,817 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          description: Relative path to redirect to after login (must start with `/`). Defaults to `/`.
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the OIDC authorization endpoint.
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uri
+      responses:
+        '302':
+          description: Redirect to the `returnTo` path on success (defaults to `/`) or `/api/login` on failure.
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '302':
+          description: Redirect to the OIDC provider logout URL.
+  /mobile-auth/token-exchange:
+    post:
+      tags: [Auth]
+      operationId: exchangeMobileAuthorizationCode
+      summary: Exchange a mobile OIDC code for a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileTokenExchangeRequest'
+      responses:
+        '200':
+          description: Session created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Token did not contain usable claims.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Token exchange failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /mobile-auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutMobileSession
+      summary: Delete a mobile session token
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Logout processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutSuccess'
+
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [companies]
+      summary: List companies the current user belongs to
+      responses:
+        "200":
+          description: List of companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Company"
+    post:
+      operationId: createCompany
+      tags: [companies]
+      summary: Create a new client company workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+  /companies/{companyId}:
+    get:
+      operationId: getCompany
+      tags: [companies]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateCompany
+      tags: [companies]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+
+  /companies/{companyId}/members:
+    get:
+      operationId: listMembers
+      tags: [members]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Member"
+    post:
+      operationId: addMember
+      tags: [members]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberInput"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      parameters:
+        - $ref: "#/components/parameters/CompanyIdQuery"
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+    post:
+      operationId: createJob
+      tags: [jobs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+  /jobs/{jobId}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateJob
+      tags: [jobs]
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+    delete:
+      operationId: deleteJob
+      tags: [jobs]
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "204":
+          description: Deleted
+
+  /jobs/{jobId}/stages:
+    get:
+      operationId: listStages
+      tags: [stages]
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Stages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Stage"
+    post:
+      operationId: createStage
+      tags: [stages]
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stage"
+  /stages/{stageId}:
+    patch:
+      operationId: updateStage
+      tags: [stages]
+      parameters:
+        - $ref: "#/components/parameters/StageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stage"
+    delete:
+      operationId: deleteStage
+      tags: [stages]
+      parameters:
+        - $ref: "#/components/parameters/StageId"
+      responses:
+        "204":
+          description: Deleted
+
+  /candidates:
+    get:
+      operationId: listCandidates
+      tags: [candidates]
+      parameters:
+        - $ref: "#/components/parameters/CompanyIdQuery"
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Candidates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Candidate"
+    post:
+      operationId: createCandidate
+      tags: [candidates]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+  /candidates/{candidateId}:
+    get:
+      operationId: getCandidate
+      tags: [candidates]
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+      responses:
+        "200":
+          description: Candidate with full profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateCandidate
+      tags: [candidates]
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+
+  /candidates/{candidateId}/resumes:
+    get:
+      operationId: listResumes
+      tags: [resumes]
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+      responses:
+        "200":
+          description: Resumes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Resume"
+    post:
+      operationId: createResume
+      tags: [resumes]
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+
+  /jobs/{jobId}/applications:
+    get:
+      operationId: listJobApplications
+      tags: [applications]
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Applications for a job (board data)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Application"
+  /applications:
+    post:
+      operationId: createApplication
+      tags: [applications]
+      summary: Add a candidate to a job pipeline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+  /applications/{applicationId}:
+    get:
+      operationId: getApplication
+      tags: [applications]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Application detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateApplication
+      tags: [applications]
+      summary: Move stage, set rating, change status
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+    delete:
+      operationId: deleteApplication
+      tags: [applications]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "204":
+          description: Deleted
+  /applications/{applicationId}/analyze:
+    post:
+      operationId: analyzeApplication
+      tags: [applications]
+      summary: Run AI analysis of the candidate against the job requirements
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+
+  /applications/{applicationId}/notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Note"
+    post:
+      operationId: createNote
+      tags: [notes]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+
+  /applications/{applicationId}/interviews:
+    get:
+      operationId: listInterviews
+      tags: [interviews]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Interviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Interview"
+    post:
+      operationId: createInterview
+      tags: [interviews]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+  /interviews/{interviewId}:
+    patch:
+      operationId: updateInterview
+      tags: [interviews]
+      parameters:
+        - $ref: "#/components/parameters/InterviewId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+
+  /applications/{applicationId}/feedback:
+    get:
+      operationId: listFeedback
+      tags: [feedback]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Feedback
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Feedback"
+    post:
+      operationId: createFeedback
+      tags: [feedback]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feedback"
+
+  /applications/{applicationId}/emails:
+    get:
+      operationId: listEmails
+      tags: [emails]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Emails
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmailMessage"
+    post:
+      operationId: sendEmail
+      tags: [emails]
+      summary: Send a manual email to the candidate
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailInput"
+      responses:
+        "201":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailMessage"
+
+  /companies/{companyId}/dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Aggregated stats for a company workspace
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /companies/{companyId}/activity:
+    get:
+      operationId: getActivity
+      tags: [dashboard]
+      summary: Recent activity feed for a company workspace
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Activity feed
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
 components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token — `Bearer <sid>`.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
+    CompanyId:
+      name: companyId
+      in: path
+      required: true
+      schema:
+        type: integer
+    CompanyIdQuery:
+      name: companyId
+      in: query
+      required: true
+      schema:
+        type: integer
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: integer
+    StageId:
+      name: stageId
+      in: path
+      required: true
+      schema:
+        type: integer
+    CandidateId:
+      name: candidateId
+      in: path
+      required: true
+      schema:
+        type: integer
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: integer
+    InterviewId:
+      name: interviewId
+      in: path
+      required: true
+      schema:
+        type: integer
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +869,699 @@ components:
           type: string
       required:
         - status
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
 
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        code_verifier:
+          type: string
+          minLength: 1
+        redirect_uri:
+          type: string
+          minLength: 1
+          format: uri
+        state:
+          type: string
+          minLength: 1
+        nonce:
+          type: string
+          minLength: 1
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          const: true
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    Company:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        industry:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        logoUrl:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+          description: The current user's role in this company
+        createdAt:
+          type: string
+    CompanyInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        industry:
+          type: string
+        website:
+          type: string
+        logoUrl:
+          type: string
+    CompanyUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        industry:
+          type: string
+        website:
+          type: string
+        logoUrl:
+          type: string
+
+    Member:
+      type: object
+      required: [id, companyId, userId, role]
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        userId:
+          type: string
+        role:
+          type: string
+          description: admin, recruiter, or interviewer
+        email:
+          type: ["string", "null"]
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        profileImageUrl:
+          type: ["string", "null"]
+    MemberInput:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+        role:
+          type: string
+
+    Job:
+      type: object
+      required: [id, companyId, title, status, createdAt]
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        title:
+          type: string
+        department:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        employmentType:
+          type: ["string", "null"]
+          description: full_time, part_time, contract, internship
+        description:
+          type: ["string", "null"]
+        requirements:
+          type: ["string", "null"]
+        status:
+          type: string
+          description: open, closed, or draft
+        candidateCount:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+    JobInput:
+      type: object
+      required: [companyId, title]
+      properties:
+        companyId:
+          type: integer
+        title:
+          type: string
+          minLength: 1
+        department:
+          type: string
+        location:
+          type: string
+        employmentType:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: string
+        status:
+          type: string
+    JobUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        department:
+          type: string
+        location:
+          type: string
+        employmentType:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: string
+        status:
+          type: string
+
+    Stage:
+      type: object
+      required: [id, jobId, name, position]
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        name:
+          type: string
+        position:
+          type: integer
+        color:
+          type: ["string", "null"]
+        isFinal:
+          type: ["boolean", "null"]
+          description: Marks terminal stages like Hired or Rejected
+    StageInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        color:
+          type: string
+        position:
+          type: integer
+        isFinal:
+          type: boolean
+    StageUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        color:
+          type: string
+        position:
+          type: integer
+        isFinal:
+          type: boolean
+
+    Candidate:
+      type: object
+      required: [id, companyId, firstName, lastName, createdAt]
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        currentTitle:
+          type: ["string", "null"]
+        currentCompany:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        linkedinUrl:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+    CandidateDetail:
+      type: object
+      required: [id, companyId, firstName, lastName, createdAt]
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        currentTitle:
+          type: ["string", "null"]
+        currentCompany:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        linkedinUrl:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        resumes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Resume"
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Application"
+    CandidateInput:
+      type: object
+      required: [companyId, firstName, lastName]
+      properties:
+        companyId:
+          type: integer
+        firstName:
+          type: string
+          minLength: 1
+        lastName:
+          type: string
+          minLength: 1
+        email:
+          type: string
+        phone:
+          type: string
+        currentTitle:
+          type: string
+        currentCompany:
+          type: string
+        location:
+          type: string
+        linkedinUrl:
+          type: string
+        avatarUrl:
+          type: string
+    CandidateUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+        lastName:
+          type: string
+          minLength: 1
+        email:
+          type: string
+        phone:
+          type: string
+        currentTitle:
+          type: string
+        currentCompany:
+          type: string
+        location:
+          type: string
+        linkedinUrl:
+          type: string
+        avatarUrl:
+          type: string
+
+    Resume:
+      type: object
+      required: [id, candidateId, fileName, version, createdAt]
+      properties:
+        id:
+          type: integer
+        candidateId:
+          type: integer
+        fileName:
+          type: string
+        fileUrl:
+          type: ["string", "null"]
+        content:
+          type: ["string", "null"]
+          description: Plain-text resume content used for AI analysis
+        version:
+          type: integer
+        createdAt:
+          type: string
+    ResumeInput:
+      type: object
+      required: [fileName]
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+        fileUrl:
+          type: string
+        content:
+          type: string
+
+    Application:
+      type: object
+      required: [id, jobId, candidateId, stageId, source, status, appliedAt]
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        candidateId:
+          type: integer
+        stageId:
+          type: integer
+        source:
+          type: string
+          description: linkedin, portal, referral, agency, other
+        status:
+          type: string
+          description: active, hired, rejected, withdrawn
+        rating:
+          type: ["integer", "null"]
+        aiScore:
+          type: ["integer", "null"]
+        aiSummary:
+          type: ["string", "null"]
+        appliedAt:
+          type: string
+        candidate:
+          oneOf:
+            - $ref: "#/components/schemas/Candidate"
+          nullable: true
+        jobTitle:
+          type: ["string", "null"]
+    ApplicationDetail:
+      type: object
+      required: [id, jobId, candidateId, stageId, source, status, appliedAt]
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        candidateId:
+          type: integer
+        stageId:
+          type: integer
+        source:
+          type: string
+        status:
+          type: string
+        rating:
+          type: ["integer", "null"]
+        aiScore:
+          type: ["integer", "null"]
+        aiSummary:
+          type: ["string", "null"]
+        appliedAt:
+          type: string
+        candidate:
+          oneOf:
+            - $ref: "#/components/schemas/Candidate"
+          nullable: true
+        job:
+          oneOf:
+            - $ref: "#/components/schemas/Job"
+          nullable: true
+        stage:
+          oneOf:
+            - $ref: "#/components/schemas/Stage"
+          nullable: true
+    ApplicationInput:
+      type: object
+      required: [jobId, candidateId]
+      properties:
+        jobId:
+          type: integer
+        candidateId:
+          type: integer
+        stageId:
+          type: integer
+        source:
+          type: string
+    ApplicationUpdate:
+      type: object
+      properties:
+        stageId:
+          type: integer
+        status:
+          type: string
+        rating:
+          type: integer
+        source:
+          type: string
+
+    Note:
+      type: object
+      required: [id, applicationId, body, createdAt]
+      properties:
+        id:
+          type: integer
+        applicationId:
+          type: integer
+        body:
+          type: string
+        authorId:
+          type: ["string", "null"]
+        authorName:
+          type: ["string", "null"]
+        authorImageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+    NoteInput:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+
+    Interview:
+      type: object
+      required: [id, applicationId, scheduledAt, type, status]
+      properties:
+        id:
+          type: integer
+        applicationId:
+          type: integer
+        scheduledAt:
+          type: string
+        type:
+          type: string
+          description: phone, video, onsite, technical
+        status:
+          type: string
+          description: scheduled, completed, cancelled
+        location:
+          type: ["string", "null"]
+        interviewerName:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: ["string", "null"]
+    InterviewInput:
+      type: object
+      required: [scheduledAt, type]
+      properties:
+        scheduledAt:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        location:
+          type: string
+        interviewerName:
+          type: string
+        notes:
+          type: string
+    InterviewUpdate:
+      type: object
+      properties:
+        scheduledAt:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        location:
+          type: string
+        interviewerName:
+          type: string
+        notes:
+          type: string
+
+    Feedback:
+      type: object
+      required: [id, applicationId, recommendation, createdAt]
+      properties:
+        id:
+          type: integer
+        applicationId:
+          type: integer
+        rating:
+          type: ["integer", "null"]
+        recommendation:
+          type: string
+          description: hire, no_hire, maybe
+        comment:
+          type: ["string", "null"]
+        authorId:
+          type: ["string", "null"]
+        authorName:
+          type: ["string", "null"]
+        authorImageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+    FeedbackInput:
+      type: object
+      required: [recommendation]
+      properties:
+        rating:
+          type: integer
+        recommendation:
+          type: string
+        comment:
+          type: string
+
+    EmailMessage:
+      type: object
+      required: [id, applicationId, subject, body, type, status, createdAt]
+      properties:
+        id:
+          type: integer
+        applicationId:
+          type: integer
+        subject:
+          type: string
+        body:
+          type: string
+        type:
+          type: string
+          description: manual or status_change
+        status:
+          type: string
+          description: sent, failed, queued
+        toEmail:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+    EmailInput:
+      type: object
+      required: [subject, body]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+        body:
+          type: string
+          minLength: 1
+
+    Dashboard:
+      type: object
+      required: [openJobs, totalCandidates, activeApplications, hires]
+      properties:
+        openJobs:
+          type: integer
+        totalCandidates:
+          type: integer
+        activeApplications:
+          type: integer
+        hires:
+          type: integer
+        interviewsThisWeek:
+          type: integer
+        stageBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/StageCount"
+        sourceBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceCount"
+    StageCount:
+      type: object
+      required: [name, count]
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+    SourceCount:
+      type: object
+      required: [source, count]
+      properties:
+        source:
+          type: string
+        count:
+          type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, type, message, createdAt]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        message:
+          type: string
+        actorName:
+          type: ["string", "null"]
+        createdAt:
+          type: string

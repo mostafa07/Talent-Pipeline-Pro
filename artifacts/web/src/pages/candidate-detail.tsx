@@ -1,0 +1,181 @@
+import React from "react";
+import { useParams } from "wouter";
+import { useGetCandidate, getGetCandidateQueryKey } from "@workspace/api-client-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download } from "lucide-react";
+import { format } from "date-fns";
+
+export default function CandidateDetail() {
+  const { id: idStr } = useParams();
+  const id = parseInt(idStr!, 10);
+
+  const { data: candidate, isLoading } = useGetCandidate(
+    id,
+    { query: { enabled: !!id, queryKey: getGetCandidateQueryKey(id) } }
+  );
+
+  if (isLoading) {
+    return <div className="p-8 animate-pulse space-y-8">
+      <div className="h-32 bg-muted rounded-lg"></div>
+      <div className="grid grid-cols-3 gap-8">
+        <div className="col-span-2 h-96 bg-muted rounded-lg"></div>
+        <div className="h-96 bg-muted rounded-lg"></div>
+      </div>
+    </div>;
+  }
+
+  if (!candidate) return <div className="p-8">Candidate not found</div>;
+
+  return (
+    <div className="p-8 max-w-5xl mx-auto space-y-8">
+      <div className="flex items-start justify-between bg-card p-6 rounded-lg border shadow-sm">
+        <div className="flex items-center gap-6">
+          <Avatar className="w-20 h-20 border-4 border-background shadow-sm">
+            <AvatarImage src={candidate.avatarUrl || undefined} />
+            <AvatarFallback className="text-2xl bg-primary/10 text-primary">
+              {candidate.firstName[0]}{candidate.lastName[0]}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">{candidate.firstName} {candidate.lastName}</h1>
+            <div className="text-lg text-muted-foreground mt-1">
+              {candidate.currentTitle || "No title"} {candidate.currentCompany ? `at ${candidate.currentCompany}` : ""}
+            </div>
+            
+            <div className="flex flex-wrap gap-4 mt-4 text-sm text-muted-foreground">
+              {candidate.email && (
+                <div className="flex items-center gap-1.5"><Mail className="w-4 h-4" /> {candidate.email}</div>
+              )}
+              {candidate.phone && (
+                <div className="flex items-center gap-1.5"><Phone className="w-4 h-4" /> {candidate.phone}</div>
+              )}
+              {candidate.location && (
+                <div className="flex items-center gap-1.5"><MapPin className="w-4 h-4" /> {candidate.location}</div>
+              )}
+              {candidate.linkedinUrl && (
+                <a href={candidate.linkedinUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-blue-600 hover:underline"><Linkedin className="w-4 h-4" /> LinkedIn</a>
+              )}
+            </div>
+          </div>
+        </div>
+        <button className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted">Edit Profile</button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>Applications</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {candidate.applications?.length ? (
+                <div className="space-y-4">
+                  {candidate.applications.map(app => (
+                    <div key={app.id} className="p-4 border rounded-lg hover:border-primary/50 transition-colors">
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <a href={`/applications/${app.id}`} className="font-semibold text-lg hover:text-primary">{app.jobTitle || `Job #${app.jobId}`}</a>
+                          <div className="text-sm text-muted-foreground">Applied {format(new Date(app.appliedAt), "MMM d, yyyy")} via {app.source}</div>
+                        </div>
+                        <div className={`px-2.5 py-0.5 rounded text-xs font-medium capitalize border
+                          ${app.status === 'active' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400' : 
+                            app.status === 'hired' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:border-green-800 dark:text-green-400' : 
+                            app.status === 'rejected' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:border-red-800 dark:text-red-400' : 
+                            'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300'}
+                        `}>
+                          {app.status}
+                        </div>
+                      </div>
+                      {app.aiScore !== null && app.aiScore !== undefined && (
+                        <div className="mt-3 flex items-center gap-2">
+                          <div className="text-xs font-medium bg-primary/10 text-primary px-2 py-1 rounded">AI Match Score: {app.aiScore}/100</div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">No applications found.</div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle>Resumes</CardTitle>
+              <button className="text-xs font-medium text-primary hover:underline">Upload</button>
+            </CardHeader>
+            <CardContent>
+              {candidate.resumes?.length ? (
+                <div className="space-y-3">
+                  {candidate.resumes.map(resume => (
+                    <div key={resume.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium truncate" title={resume.fileName}>{resume.fileName}</div>
+                          <div className="text-xs text-muted-foreground">v{resume.version} • {format(new Date(resume.createdAt), "MMM d")}</div>
+                        </div>
+                      </div>
+                      {resume.fileUrl && (
+                        <a href={resume.fileUrl} target="_blank" rel="noreferrer" className="p-2 text-muted-foreground hover:text-foreground">
+                          <Download className="w-4 h-4" />
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6 text-muted-foreground text-sm">No resumes uploaded.</div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <div className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">Candidate ID</div>
+                <div className="text-sm font-mono">{candidate.id}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">Added</div>
+                <div className="text-sm flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> {format(new Date(candidate.createdAt), "MMM d, yyyy")}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FileText(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="16" x2="8" y1="13" y2="13" />
+      <line x1="16" x2="8" y1="17" y2="17" />
+      <line x1="10" x2="8" y1="9" y2="9" />
+    </svg>
+  )
+}

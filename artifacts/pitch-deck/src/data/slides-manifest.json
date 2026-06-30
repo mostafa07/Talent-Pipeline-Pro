@@ -1,74 +1,66 @@
 [
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567801",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e01",
     "position": 1,
-    "filepath": "src/pages/slides/Slide1Title.tsx",
+    "filepath": "src/pages/slides/Cover.tsx",
     "title": "TalentFlow",
-    "description": "Title slide — multi-tenant ATS SaaS for modern recruiting teams",
+    "description": "Cover slide with the TalentFlow mark, wordmark, and the tagline 'Manage candidates and your hiring pipeline.'",
     "speakerNotes": ""
   },
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567802",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e02",
     "position": 2,
-    "filepath": "src/pages/slides/Slide2Problem.tsx",
-    "title": "The Problem",
-    "description": "Recruiting is fragmented — scattered tools, no single view of candidates",
+    "filepath": "src/pages/slides/Problem.tsx",
+    "title": "The hiring problem",
+    "description": "The problem: hiring runs on scattered tools, with three pain points.",
     "speakerNotes": ""
   },
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567803",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e03",
     "position": 3,
-    "filepath": "src/pages/slides/Slide3WhatItDoes.tsx",
-    "title": "What TalentFlow Does",
-    "description": "One workspace for every hire — jobs, Kanban board, collaboration",
+    "filepath": "src/pages/slides/Solution.tsx",
+    "title": "One workspace",
+    "description": "The solution overview with four pillars: pipeline board, AI analysis, company workspaces, mobile companion.",
     "speakerNotes": ""
   },
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567804",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e04",
     "position": 4,
-    "filepath": "src/pages/slides/Slide4Kanban.tsx",
-    "title": "Kanban Hiring Pipeline",
-    "description": "Drag-and-drop pipeline with swimlanes, stage moves, and auto emails",
+    "filepath": "src/pages/slides/Pipeline.tsx",
+    "title": "The pipeline board",
+    "description": "Kanban pipeline feature with a mock board of stages and candidate cards.",
     "speakerNotes": ""
   },
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567805",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e05",
     "position": 5,
-    "filepath": "src/pages/slides/Slide5AIAnalysis.tsx",
-    "title": "AI Candidate Analysis",
-    "description": "Score candidates against job requirements via OpenAI — ranked shortlist in seconds",
+    "filepath": "src/pages/slides/AiAnalysis.tsx",
+    "title": "AI candidate analysis",
+    "description": "AI analysis feature with a match-score ring and strengths/gaps for an example candidate.",
     "speakerNotes": ""
   },
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567806",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e06",
     "position": 6,
-    "filepath": "src/pages/slides/Slide6MultiTenant.tsx",
-    "title": "Multi-Tenant Architecture",
-    "description": "Isolated company workspaces with role-based access — admin, recruiter, interviewer",
+    "filepath": "src/pages/slides/Workspaces.tsx",
+    "title": "Company workspaces",
+    "description": "Multi-tenant company workspaces with role badges and a workspace switcher mock.",
     "speakerNotes": ""
   },
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567807",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e07",
     "position": 7,
-    "filepath": "src/pages/slides/Slide7TechStack.tsx",
-    "title": "Tech Stack",
-    "description": "Node.js, Express, PostgreSQL, Drizzle, React, Expo, OpenAI, Orval codegen",
+    "filepath": "src/pages/slides/Mobile.tsx",
+    "title": "The mobile companion",
+    "description": "Mobile companion feature with a phone-frame mock of the pipeline.",
     "speakerNotes": ""
   },
   {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567808",
+    "id": "b1f0a1e2-1c3d-4a5b-8e9f-0a1b2c3d4e08",
     "position": 8,
-    "filepath": "src/pages/slides/Slide8CurrentState.tsx",
-    "title": "Current State",
-    "description": "What's live and what's in progress as of mid-2026",
-    "speakerNotes": ""
-  },
-  {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567809",
-    "position": 9,
-    "filepath": "src/pages/slides/Slide9Closing.tsx",
-    "title": "TalentFlow",
-    "description": "Closing slide — built for recruiting teams who move fast",
+    "filepath": "src/pages/slides/Closing.tsx",
+    "title": "Start hiring on one pipeline",
+    "description": "Closing slide with the TalentFlow lockup, tagline, and call to action.",
     "speakerNotes": ""
   }
 ]

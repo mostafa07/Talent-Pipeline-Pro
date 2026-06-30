@@ -17,38 +17,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageTransition, MotionItem } from "@/lib/motion";
 import { format } from "date-fns";
-
-function StatCard({
-  title,
-  value,
-  icon: Icon,
-  href,
-}: {
-  title: string;
-  value: number;
-  icon: React.ComponentType<{ className?: string }>;
-  href: string;
-}) {
-  return (
-    <Link href={href} className="block group">
-      <Card className="transition-all hover:border-primary/50 hover:shadow-md cursor-pointer">
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
-            {title}
-          </CardTitle>
-          <Icon className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-end justify-between">
-            <div className="text-3xl font-bold">{value}</div>
-            <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
-  );
-}
 
 export default function Dashboard() {
   const { companyId } = useAppContext();
@@ -75,8 +45,13 @@ export default function Dashboard() {
 
   if (isLoadingDashboard) {
     return (
-      <div className="p-8">
+      <div className="p-8 max-w-7xl mx-auto">
         <div className="animate-pulse h-8 w-48 bg-muted rounded mb-8"></div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-28 bg-muted animate-pulse rounded-xl"></div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -88,41 +63,68 @@ export default function Dashboard() {
   const totalSources =
     dashboard?.sourceBreakdown?.reduce((acc, s) => acc + s.count, 0) ?? 0;
 
+  const stats = [
+    {
+      label: "Open Jobs",
+      value: dashboard?.openJobs || 0,
+      icon: Briefcase,
+      href: "/jobs",
+    },
+    {
+      label: "Total Candidates",
+      value: dashboard?.totalCandidates || 0,
+      icon: Users,
+      href: "/candidates",
+    },
+    {
+      label: "Active Applications",
+      value: dashboard?.activeApplications || 0,
+      icon: FileText,
+      href: "/jobs",
+    },
+    {
+      label: "Interviews This Week",
+      value: dashboard?.interviewsThisWeek || 0,
+      icon: CalendarDays,
+      href: "/jobs",
+    },
+    {
+      label: "Hires",
+      value: dashboard?.hires || 0,
+      icon: CheckCircle,
+      href: "/candidates",
+    },
+  ];
+
   return (
-    <div className="p-8 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <PageTransition className="p-8 max-w-7xl mx-auto">
       <h1 className="text-3xl font-bold tracking-tight mb-8">Overview</h1>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-        <StatCard
-          title="Open Jobs"
-          value={dashboard?.openJobs || 0}
-          icon={Briefcase}
-          href="/jobs"
-        />
-        <StatCard
-          title="Total Candidates"
-          value={dashboard?.totalCandidates || 0}
-          icon={Users}
-          href="/candidates"
-        />
-        <StatCard
-          title="Active Applications"
-          value={dashboard?.activeApplications || 0}
-          icon={FileText}
-          href="/jobs"
-        />
-        <StatCard
-          title="Interviews This Week"
-          value={dashboard?.interviewsThisWeek || 0}
-          icon={CalendarDays}
-          href="/jobs"
-        />
-        <StatCard
-          title="Hires"
-          value={dashboard?.hires || 0}
-          icon={CheckCircle}
-          href="/candidates"
-        />
+        {stats.map((stat) => (
+          <MotionItem key={stat.label}>
+            <Link href={stat.href} className="block group">
+              <Card className="transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 hover:border-primary/40 cursor-pointer">
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    {stat.label}
+                  </CardTitle>
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                    <stat.icon className="h-4 w-4" />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-end justify-between">
+                    <div className="text-3xl font-bold tracking-tight">
+                      {stat.value}
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          </MotionItem>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -246,6 +248,6 @@ export default function Dashboard() {
           </Card>
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }

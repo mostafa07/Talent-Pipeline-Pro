@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { PageTransition } from "@/lib/motion";
 
 export default function JobDetail() {
   const { jobId: jobIdStr } = useParams();
@@ -221,7 +222,7 @@ export default function JobDetail() {
   if (!job) return <div className="p-8">Job not found</div>;
 
   return (
-    <div className="p-8 h-full flex flex-col">
+    <PageTransition className="p-8 h-full flex flex-col">
       <div className="flex items-start justify-between mb-8 flex-shrink-0">
         <div>
           <h1 className="text-3xl font-bold tracking-tight mb-2">{job.title}</h1>
@@ -447,6 +448,6 @@ export default function JobDetail() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageTransition>
   );
 }

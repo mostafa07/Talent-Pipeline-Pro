@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { PageTransition } from "@/lib/motion";
 
 const emptyForm = {
   title: "",
@@ -122,12 +123,12 @@ export default function Jobs() {
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
+    <PageTransition className="p-8 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Jobs</h1>
         <button
           onClick={() => setOpen(true)}
-          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2"
+          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
         >
           <Plus className="w-4 h-4" /> Create Job
         </button>
@@ -194,7 +195,7 @@ export default function Jobs() {
         <div className="grid gap-4">
           {filtered.map((job) => (
             <Link key={job.id} href={`/jobs/${job.id}`} className="block group">
-              <Card className="p-6 transition-all hover:border-primary/50 hover:shadow-md cursor-pointer">
+              <Card className="p-6 transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="text-xl font-semibold mb-2 group-hover:text-primary transition-colors">
@@ -374,6 +375,6 @@ export default function Jobs() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageTransition>
   );
 }

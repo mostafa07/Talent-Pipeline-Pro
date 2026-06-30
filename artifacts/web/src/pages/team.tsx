@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Mail, Shield, UserPlus, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { PageTransition } from "@/lib/motion";
 
 export default function Team() {
   const { companyId } = useAppContext();
@@ -62,7 +63,7 @@ export default function Team() {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8 animate-in fade-in duration-500">
+    <PageTransition className="p-8 max-w-5xl mx-auto space-y-8">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Team Members</h1>
@@ -70,7 +71,7 @@ export default function Team() {
         </div>
         <button 
           onClick={() => setIsAdding(!isAdding)}
-          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2"
+          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
         >
           <UserPlus className="w-4 h-4" /> Add Member
         </button>
@@ -185,6 +186,6 @@ export default function Team() {
           {members?.length ? "No members match your search." : "No team members found."}
         </div>
       )}
-    </div>
+    </PageTransition>
   );
 }

@@ -1,16 +1,21 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
+import { motion } from "framer-motion";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useAppContext } from "@/lib/context";
 import { useListCompanies, getListCompaniesQueryKey } from "@workspace/api-client-react";
-import { LayoutDashboard, Briefcase, Users, UsersRound, Settings, LogOut, ChevronDown } from "lucide-react";
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuTrigger 
+import { LayoutDashboard, Briefcase, Users, UsersRound, Settings, LogOut, ChevronsUpDown, Check } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { cn } from "@/lib/utils";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -32,59 +37,92 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <aside className="w-64 border-r bg-muted/20 flex flex-col h-full">
-        <div className="p-4 border-b h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-primary font-bold text-xl tracking-tight">
-            <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-sm">
+      <aside className="w-64 border-r border-sidebar-border bg-sidebar text-sidebar-foreground flex flex-col h-full">
+        <div className="p-4 h-16 flex items-center">
+          <Link href="/" className="flex items-center gap-2.5 font-bold text-lg tracking-tight group">
+            <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold shadow-sm shadow-primary/30 transition-transform group-hover:scale-105">
               TF
             </div>
-            TalentFlow
-          </div>
+            <span>TalentFlow</span>
+          </Link>
         </div>
 
-        <div className="p-4 border-b">
+        <div className="px-3 pb-3">
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center justify-between w-full p-2 hover:bg-muted rounded-md transition-colors text-sm font-medium">
-              <span className="truncate">{activeCompany?.name || "Select Company"}</span>
-              <ChevronDown className="w-4 h-4 opacity-50" />
+            <DropdownMenuTrigger className="flex items-center justify-between w-full px-3 py-2.5 bg-card border border-border rounded-lg hover:bg-muted transition-colors text-sm font-medium shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-6 h-6 rounded-md bg-primary/10 text-primary flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                  {activeCompany?.name?.[0]?.toUpperCase() || "?"}
+                </div>
+                <span className="truncate">{activeCompany?.name || "Select Company"}</span>
+              </div>
+              <ChevronsUpDown className="w-4 h-4 opacity-50 flex-shrink-0" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56">
+            <DropdownMenuContent className="w-56" align="start">
+              <DropdownMenuLabel className="text-xs text-muted-foreground">Workspaces</DropdownMenuLabel>
+              <DropdownMenuSeparator />
               {companies?.map(c => (
-                <DropdownMenuItem key={c.id} onClick={() => setCompanyId(c.id)}>
-                  {c.name}
+                <DropdownMenuItem key={c.id} onClick={() => setCompanyId(c.id)} className="cursor-pointer gap-2">
+                  <div className="w-5 h-5 rounded bg-primary/10 text-primary flex items-center justify-center text-[10px] font-semibold flex-shrink-0">
+                    {c.name?.[0]?.toUpperCase() || "?"}
+                  </div>
+                  <span className="truncate flex-1">{c.name}</span>
+                  {c.id === companyId && <Check className="w-4 h-4 text-primary" />}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-3 space-y-1 overflow-y-auto custom-scrollbar">
           {navItems.map((item) => {
             const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
             return (
-              <Link key={item.href} href={item.href} className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
-                <item.icon className="w-4 h-4" />
-                {item.label}
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                  isActive
+                    ? "text-primary"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="nav-active"
+                    className="absolute inset-0 rounded-lg bg-primary/10"
+                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                  />
+                )}
+                <item.icon className="w-4 h-4 relative z-10" />
+                <span className="relative z-10">{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t flex items-center gap-3">
-          <Avatar className="w-9 h-9">
+        <div className="p-3 border-t border-sidebar-border flex items-center gap-2">
+          <Avatar className="w-9 h-9 border border-border">
             <AvatarImage src={user?.profileImageUrl || undefined} />
-            <AvatarFallback>{user?.firstName?.[0] || user?.email?.[0] || "U"}</AvatarFallback>
+            <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">{user?.firstName?.[0] || user?.email?.[0] || "U"}</AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium truncate">{user?.firstName} {user?.lastName}</div>
             <div className="text-xs text-muted-foreground truncate">{user?.email}</div>
           </div>
-          <button onClick={logout} className="p-2 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted" title="Log out">
+          <ThemeToggle />
+          <button
+            onClick={logout}
+            className="p-2 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title="Log out"
+            aria-label="Log out"
+          >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
       </aside>
-      <main className="flex-1 overflow-auto bg-background">
+      <main className="flex-1 overflow-auto bg-background custom-scrollbar">
         {children}
       </main>
     </div>

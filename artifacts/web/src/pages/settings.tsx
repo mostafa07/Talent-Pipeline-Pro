@@ -4,6 +4,7 @@ import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { PageTransition } from "@/lib/motion";
 
 export default function Settings() {
   const { companyId } = useAppContext();
@@ -55,7 +56,7 @@ export default function Settings() {
   if (isLoading) return <div className="p-8 animate-pulse"><div className="h-64 bg-muted rounded-lg"></div></div>;
 
   return (
-    <div className="p-8 max-w-3xl mx-auto space-y-8 animate-in fade-in duration-500">
+    <PageTransition className="p-8 max-w-3xl mx-auto space-y-8">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Workspace Settings</h1>
         <p className="text-muted-foreground mt-1">Manage your company's profile and preferences.</p>
@@ -122,6 +123,6 @@ export default function Settings() {
           </form>
         </CardContent>
       </Card>
-    </div>
+    </PageTransition>
   );
 }

@@ -8,6 +8,7 @@ import {
   useSensor,
   useSensors,
   DragStartEvent,
+  DragOverEvent,
   DragEndEvent,
   defaultDropAnimationSideEffects,
 } from "@dnd-kit/core";
@@ -32,16 +33,19 @@ type KanbanBoardProps = {
   groupBy?: GroupByField;
 };
 
+// Application Card Component
 function ApplicationCard({
   application,
   isDragging,
+  overlay,
 }: {
   application: Application;
   isDragging?: boolean;
+  overlay?: boolean;
 }) {
   return (
     <Card
-      className={`p-3 cursor-grab active:cursor-grabbing hover:border-primary/50 transition-colors ${isDragging ? "opacity-50 ring-2 ring-primary" : ""}`}
+      className={`p-3 cursor-grab active:cursor-grabbing hover:border-primary/50 transition-all duration-200 ${isDragging ? "opacity-40" : ""} ${overlay ? "shadow-lg ring-2 ring-primary rotate-2 scale-[1.03] cursor-grabbing" : "hover:shadow-sm"}`}
     >
       <div className="flex items-start gap-3">
         <Avatar className="w-8 h-8 flex-shrink-0">
@@ -114,10 +118,12 @@ function StageColumn({
   stage,
   applications,
   droppableId,
+  isOver,
 }: {
   stage: Stage;
   applications: Application[];
   droppableId: string;
+  isOver?: boolean;
 }) {
   const { setNodeRef } = useSortable({
     id: droppableId,
@@ -127,9 +133,13 @@ function StageColumn({
   return (
     <div
       ref={setNodeRef}
-      className="flex flex-col bg-muted/30 rounded-lg border border-border/50 w-[300px] flex-shrink-0 max-h-full"
+      className={`flex flex-col rounded-xl border w-[300px] flex-shrink-0 max-h-full transition-colors duration-200 ${
+        isOver
+          ? "bg-primary/5 border-primary/40 ring-2 ring-primary/30"
+          : "bg-muted/30 border-border/50"
+      }`}
     >
-      <div className="p-3 border-b border-border/50 flex items-center justify-between bg-card rounded-t-lg">
+      <div className="p-3 border-b border-border/50 flex items-center justify-between bg-card rounded-t-xl">
         <div className="flex items-center gap-2">
           {stage.color && (
             <div
@@ -143,11 +153,19 @@ function StageColumn({
           {applications.length}
         </span>
       </div>
-      <div className="p-2 overflow-y-auto flex-1 custom-scrollbar min-h-[120px]">
+      <div className="p-2 overflow-y-auto flex-1 custom-scrollbar min-h-[150px]">
         <SortableContext items={applications.map((a) => `app-${a.id}`)}>
-          {applications.map((app) => (
-            <SortableApplicationCard key={app.id} application={app} />
-          ))}
+          {applications.length ? (
+            applications.map((app) => (
+              <SortableApplicationCard key={app.id} application={app} />
+            ))
+          ) : (
+            <div
+              className={`h-full min-h-[120px] flex items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground transition-colors ${isOver ? "border-primary/40 text-primary" : "border-border/60"}`}
+            >
+              {isOver ? "Drop here" : "No candidates"}
+            </div>
+          )}
         </SortableContext>
       </div>
     </div>
@@ -166,6 +184,7 @@ export function KanbanBoard({
   groupBy = "none",
 }: KanbanBoardProps) {
   const [activeApp, setActiveApp] = React.useState<Application | null>(null);
+  const [overId, setOverId] = React.useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -198,6 +217,16 @@ export function KanbanBoard({
       }));
   }, [applications, groupBy]);
 
+  const appColumnDroppableId = React.useCallback(
+    (app: Application): string => {
+      if (groupBy === "none") return `stage-${app.stageId}`;
+      const raw = (app as any)[groupBy];
+      const key = raw ? String(raw) : "__unknown__";
+      return `stage-${app.stageId}::${key}`;
+    },
+    [groupBy],
+  );
+
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event;
     if (active.data.current?.type === "Application") {
@@ -205,10 +234,23 @@ export function KanbanBoard({
     }
   };
 
+  const handleDragOver = (event: DragOverEvent) => {
+    const { over } = event;
+    if (!over) {
+      setOverId(null);
+      return;
+    }
+    if (over.data.current?.type === "Stage") {
+      setOverId(String(over.id));
+    } else if (over.data.current?.type === "Application") {
+      setOverId(appColumnDroppableId(over.data.current.application));
+    }
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveApp(null);
-
+    setOverId(null);
     if (!over) return;
 
     if (active.data.current?.type === "Application") {
@@ -236,6 +278,7 @@ export function KanbanBoard({
       sensors={sensors}
       collisionDetection={closestCorners}
       onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
       <div className="h-full overflow-auto pb-4 custom-scrollbar space-y-6">
@@ -266,6 +309,11 @@ export function KanbanBoard({
                     stage={stage}
                     applications={stageApps}
                     droppableId={droppableId}
+                    isOver={
+                      activeApp != null &&
+                      overId === droppableId &&
+                      activeApp.stageId !== stage.id
+                    }
                   />
                 );
               })}
@@ -281,7 +329,7 @@ export function KanbanBoard({
           }),
         }}
       >
-        {activeApp ? <ApplicationCard application={activeApp} isDragging /> : null}
+        {activeApp ? <ApplicationCard application={activeApp} overlay /> : null}
       </DragOverlay>
     </DndContext>
   );

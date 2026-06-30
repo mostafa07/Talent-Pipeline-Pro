@@ -9,14 +9,8 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  MapPin,
-  Mail,
-  Phone,
-  Linkedin,
-  Calendar,
-  Download,
-} from "lucide-react";
+import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download } from "lucide-react";
+import { PageTransition } from "@/lib/motion";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -149,8 +143,8 @@ export default function CandidateDetail() {
   if (!candidate) return <div className="p-8">Candidate not found</div>;
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8">
-      <div className="flex items-start justify-between bg-card p-6 rounded-lg border shadow-sm">
+    <PageTransition className="p-8 max-w-5xl mx-auto space-y-8">
+      <div className="flex items-start justify-between bg-card p-6 rounded-xl border shadow-sm">
         <div className="flex items-center gap-6">
           <Avatar className="w-20 h-20 border-4 border-background shadow-sm">
             <AvatarImage src={candidate.avatarUrl || undefined} />
@@ -349,7 +343,6 @@ export default function CandidateDetail() {
           </Card>
         </div>
       </div>
-
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -533,7 +526,7 @@ export default function CandidateDetail() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageTransition>
   );
 }
 

@@ -21,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { PageTransition } from "@/lib/motion";
 
 const emptyForm = {
   firstName: "",
@@ -107,12 +108,12 @@ export default function Candidates() {
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
+    <PageTransition className="p-8 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Candidates</h1>
         <button
           onClick={() => setOpen(true)}
-          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2"
+          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
         >
           <Plus className="w-4 h-4" /> Add Candidate
         </button>
@@ -138,7 +139,7 @@ export default function Candidates() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((candidate) => (
             <Link key={candidate.id} href={`/candidates/${candidate.id}`}>
-              <Card className="p-6 transition-all hover:border-primary/50 hover:shadow-md cursor-pointer h-full">
+              <Card className="p-6 transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer h-full">
                 <div className="flex items-start gap-4 mb-4">
                   <Avatar className="w-12 h-12">
                     <AvatarImage src={candidate.avatarUrl || undefined} />
@@ -312,6 +313,6 @@ export default function Candidates() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageTransition>
   );
 }

@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { PageTransition } from "@/lib/motion";
 
 export default function ApplicationDetail() {
   const { id: idStr } = useParams();
@@ -180,9 +181,9 @@ export default function ApplicationDetail() {
   if (!application) return <div className="p-8">Application not found</div>;
 
   return (
-    <div className="p-8 max-w-6xl mx-auto space-y-6">
+    <PageTransition className="p-8 max-w-6xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between bg-card p-6 rounded-lg border shadow-sm gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between bg-card p-6 rounded-xl border shadow-sm gap-4">
         <div className="flex items-center gap-4">
           <Avatar className="w-16 h-16 border-2 border-background shadow-sm">
             <AvatarImage src={application.candidate?.avatarUrl || undefined} />
@@ -567,6 +568,6 @@ export default function ApplicationDetail() {
           </div>
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }

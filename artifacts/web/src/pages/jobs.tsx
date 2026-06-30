@@ -34,7 +34,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { PageTransition } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  EmptyDescription,
+} from "@/components/ui/empty";
+import { PageTransition, StaggerContainer, MotionItem } from "@/lib/motion";
 import { JobAiGenerate } from "@/components/job-ai-generate";
 
 const emptyForm = {
@@ -187,16 +195,17 @@ export default function Jobs() {
       )}
 
       {isLoading ? (
-        <div className="space-y-4">
+        <div className="grid gap-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-32 bg-muted animate-pulse rounded-lg"></div>
+            <Skeleton key={i} className="h-32 rounded-lg" />
           ))}
         </div>
       ) : filtered.length ? (
-        <div className="grid gap-4">
+        <StaggerContainer className="grid gap-4">
           {filtered.map((job) => (
-            <Link key={job.id} href={`/jobs/${job.id}`} className="block group">
-              <Card className="p-6 transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
+            <MotionItem key={job.id}>
+            <Link href={`/jobs/${job.id}`} className="block group">
+              <Card className="p-6 transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:shadow-sm cursor-pointer">
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="text-xl font-semibold mb-2 group-hover:text-primary transition-colors">
@@ -242,20 +251,25 @@ export default function Jobs() {
                 </div>
               </Card>
             </Link>
+            </MotionItem>
           ))}
-        </div>
+        </StaggerContainer>
       ) : (
-        <div className="text-center py-20 bg-muted/30 rounded-lg border border-dashed">
-          <BriefcaseIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-20" />
-          <h3 className="text-lg font-medium text-foreground mb-1">
-            {jobs?.length ? "No matching jobs" : "No jobs found"}
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            {jobs?.length
-              ? "Try adjusting your search or filters."
-              : "Create your first job posting to start tracking candidates."}
-          </p>
-        </div>
+        <Empty className="py-20 bg-muted/30 border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <BriefcaseIcon className="w-6 h-6" />
+            </EmptyMedia>
+            <EmptyTitle>
+              {jobs?.length ? "No matching jobs" : "No jobs found"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {jobs?.length
+                ? "Try adjusting your search or filters."
+                : "Create your first job posting to start tracking candidates."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>

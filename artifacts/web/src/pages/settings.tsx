@@ -7,6 +7,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BillingCard } from "@/components/billing-card";
 
 export default function Settings() {
@@ -56,7 +57,7 @@ export default function Settings() {
     });
   };
 
-  if (isLoading) return <div className="p-8 animate-pulse"><div className="h-64 bg-muted rounded-lg"></div></div>;
+  if (isLoading) return <div className="p-8"><Skeleton className="h-64 rounded-lg" /></div>;
 
   if (isError) {
     return (

@@ -17,7 +17,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageTransition, MotionItem } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PageTransition, MotionItem, CountUp, MotionBar } from "@/lib/motion";
 import { format } from "date-fns";
 
 function StatCard({
@@ -77,11 +78,18 @@ export default function Dashboard() {
   if (isLoadingDashboard) {
     return (
       <div className="p-8 max-w-7xl mx-auto">
-        <div className="animate-pulse h-8 w-48 bg-muted rounded mb-8"></div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+        <Skeleton className="h-8 w-48 mb-8" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-28 bg-muted animate-pulse rounded-xl"></div>
+            <Skeleton key={i} className="h-28 rounded-xl" />
           ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <Skeleton className="lg:col-span-2 h-64 rounded-xl" />
+          <div className="space-y-8">
+            <Skeleton className="h-44 rounded-xl" />
+            <Skeleton className="h-44 rounded-xl" />
+          </div>
         </div>
       </div>
     );
@@ -147,9 +155,9 @@ export default function Dashboard() {
                 <CardContent>
                   <div className="flex items-end justify-between">
                     <div className="text-3xl font-bold tracking-tight">
-                      {stat.value}
+                      <CountUp value={stat.value} />
                     </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <ArrowRight className="h-4 w-4 text-muted-foreground -translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 transition-all" />
                   </div>
                 </CardContent>
               </Card>
@@ -168,10 +176,7 @@ export default function Dashboard() {
               {isLoadingActivity ? (
                 <div className="space-y-4">
                   {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="h-12 bg-muted animate-pulse rounded"
-                    ></div>
+                    <Skeleton key={i} className="h-12 rounded" />
                   ))}
                 </div>
               ) : activity?.length ? (
@@ -212,7 +217,7 @@ export default function Dashboard() {
             <CardContent>
               {dashboard?.stageBreakdown?.length ? (
                 <div className="space-y-4">
-                  {dashboard.stageBreakdown.map((stage) => (
+                  {dashboard.stageBreakdown.map((stage, i) => (
                     <div key={stage.name}>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-sm">{stage.name}</span>
@@ -221,11 +226,10 @@ export default function Dashboard() {
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div
+                        <MotionBar
                           className="h-full rounded-full bg-primary"
-                          style={{
-                            width: `${(stage.count / maxStage) * 100}%`,
-                          }}
+                          percent={(stage.count / maxStage) * 100}
+                          delay={i * 0.06}
                         />
                       </div>
                     </div>
@@ -246,7 +250,7 @@ export default function Dashboard() {
             <CardContent>
               {dashboard?.sourceBreakdown?.length ? (
                 <div className="space-y-4">
-                  {dashboard.sourceBreakdown.map((source) => (
+                  {dashboard.sourceBreakdown.map((source, i) => (
                     <div key={source.source}>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-sm capitalize">
@@ -260,11 +264,10 @@ export default function Dashboard() {
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div
+                        <MotionBar
                           className="h-full rounded-full bg-indigo-500"
-                          style={{
-                            width: `${totalSources > 0 ? (source.count / totalSources) * 100 : 0}%`,
-                          }}
+                          percent={totalSources > 0 ? (source.count / totalSources) * 100 : 0}
+                          delay={i * 0.06}
                         />
                       </div>
                     </div>

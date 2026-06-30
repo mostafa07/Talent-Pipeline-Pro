@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
 import { JobAiGenerate } from "@/components/job-ai-generate";
 
 export default function JobDetail() {
@@ -396,14 +397,11 @@ export default function JobDetail() {
   if (isJobLoading || isStagesLoading) {
     return (
       <div className="p-8 h-full flex flex-col">
-        <div className="animate-pulse h-8 w-64 bg-muted rounded mb-4"></div>
-        <div className="animate-pulse h-4 w-96 bg-muted rounded mb-8"></div>
+        <Skeleton className="h-8 w-64 rounded mb-4" />
+        <Skeleton className="h-4 w-96 rounded mb-8" />
         <div className="flex-1 flex gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="w-[300px] bg-muted/50 rounded-lg animate-pulse"
-            ></div>
+            <Skeleton key={i} className="w-[300px] rounded-lg" />
           ))}
         </div>
       </div>

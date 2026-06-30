@@ -39,6 +39,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { PageTransition } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -316,11 +317,11 @@ export default function CandidateDetail() {
 
   if (isLoading) {
     return (
-      <div className="p-8 animate-pulse space-y-8">
-        <div className="h-32 bg-muted rounded-lg"></div>
+      <div className="p-8 space-y-8">
+        <Skeleton className="h-32 rounded-lg" />
         <div className="grid grid-cols-3 gap-8">
-          <div className="col-span-2 h-96 bg-muted rounded-lg"></div>
-          <div className="h-96 bg-muted rounded-lg"></div>
+          <Skeleton className="col-span-2 h-96 rounded-lg" />
+          <Skeleton className="h-96 rounded-lg" />
         </div>
       </div>
     );

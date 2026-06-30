@@ -44,7 +44,15 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { PageTransition } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  EmptyDescription,
+} from "@/components/ui/empty";
+import { PageTransition, StaggerContainer, MotionItem } from "@/lib/motion";
 
 const ROLES = ["admin", "recruiter", "interviewer"] as const;
 
@@ -319,18 +327,16 @@ export default function Team() {
           </AlertDescription>
         </Alert>
       ) : isLoading ? (
-        <div className="space-y-4">
+        <div className="grid gap-4">
           {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-20 bg-muted animate-pulse rounded-lg"
-            ></div>
+            <Skeleton key={i} className="h-20 rounded-lg" />
           ))}
         </div>
       ) : filtered.length ? (
-        <div className="grid gap-4">
+        <StaggerContainer className="grid gap-4">
           {filtered.map((member) => (
-            <Card key={member.id}>
+            <MotionItem key={member.id}>
+            <Card>
               <CardContent className="p-4 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0">
                   <Avatar className="w-10 h-10">
@@ -398,14 +404,25 @@ export default function Team() {
                 </div>
               </CardContent>
             </Card>
+            </MotionItem>
           ))}
-        </div>
+        </StaggerContainer>
       ) : (
-        <div className="text-center py-12 text-muted-foreground">
-          {members?.length
-            ? "No members match your search."
-            : "No team members found."}
-        </div>
+        <Empty className="py-12 bg-muted/30 border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <UserPlus className="w-6 h-6" />
+            </EmptyMedia>
+            <EmptyTitle>
+              {members?.length ? "No members match your search" : "No team members found"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {members?.length
+                ? "Try adjusting your search or role filter."
+                : "Invite teammates to collaborate in this workspace."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
 
       {invitations && invitations.length > 0 && (

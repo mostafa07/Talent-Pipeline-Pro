@@ -410,7 +410,7 @@ function StageColumn({
             ))
           ) : (
             <div
-              className={`h-full min-h-[120px] flex items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground transition-colors ${isOver ? "border-primary/40 text-primary" : "border-border/60"}`}
+              className={`h-full min-h-[120px] flex items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground transition-all duration-200 ${isOver ? "border-primary/50 bg-primary/5 text-primary scale-[1.01]" : "border-border/60"}`}
             >
               {isOver ? "Drop here" : "No candidates"}
             </div>
@@ -512,7 +512,7 @@ function ManageableStageColumn({
             ))
           ) : (
             <div
-              className={`h-full min-h-[120px] flex items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground transition-colors ${isOver ? "border-primary/40 text-primary" : "border-border/60"}`}
+              className={`h-full min-h-[120px] flex items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground transition-all duration-200 ${isOver ? "border-primary/50 bg-primary/5 text-primary scale-[1.01]" : "border-border/60"}`}
             >
               {isOver ? "Drop here" : "No candidates"}
             </div>

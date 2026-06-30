@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type StatusAction = "hired" | "rejected" | "withdrawn";
 
@@ -407,7 +408,7 @@ export default function ApplicationDetail() {
     );
   };
 
-  if (isAppLoading) return <div className="p-8 animate-pulse"><div className="h-32 bg-muted rounded-lg"></div></div>;
+  if (isAppLoading) return <div className="p-8"><Skeleton className="h-32 rounded-lg" /></div>;
   if (!application) return <div className="p-8">Application not found</div>;
 
   return (
@@ -885,8 +886,8 @@ export default function ApplicationDetail() {
 
               {isEmailsLoading ? (
                 <div className="space-y-3">
-                  <div className="h-20 bg-muted rounded-lg animate-pulse" />
-                  <div className="h-20 bg-muted rounded-lg animate-pulse" />
+                  <Skeleton className="h-20 rounded-lg" />
+                  <Skeleton className="h-20 rounded-lg" />
                 </div>
               ) : isEmailsError ? (
                 <div className="text-center py-10 text-muted-foreground border border-dashed rounded-lg">

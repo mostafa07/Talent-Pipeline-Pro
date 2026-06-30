@@ -23,7 +23,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
-import { PageTransition } from "@/lib/motion";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  EmptyDescription,
+} from "@/components/ui/empty";
+import { Users as UsersIcon } from "lucide-react";
+import { PageTransition, StaggerContainer, MotionItem } from "@/lib/motion";
 
 const emptyForm = {
   firstName: "",
@@ -238,14 +247,15 @@ export default function Candidates() {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-48 bg-muted animate-pulse rounded-lg"></div>
+            <Skeleton key={i} className="h-48 rounded-lg" />
           ))}
         </div>
       ) : filtered.length ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((candidate) => (
-            <Link key={candidate.id} href={`/candidates/${candidate.id}`}>
-              <Card className="p-6 transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer h-full">
+            <MotionItem key={candidate.id}>
+            <Link href={`/candidates/${candidate.id}`} className="block h-full">
+              <Card className="p-6 transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:shadow-sm cursor-pointer h-full">
                 <div className="flex items-start gap-4 mb-4">
                   <Avatar className="w-12 h-12">
                     <AvatarImage src={candidate.avatarUrl || undefined} />
@@ -319,35 +329,41 @@ export default function Candidates() {
                 </div>
               </Card>
             </Link>
+            </MotionItem>
           ))}
-        </div>
+        </StaggerContainer>
       ) : (
-        <div className="text-center py-20 bg-muted/30 rounded-lg border border-dashed">
-          <h3 className="text-lg font-medium text-foreground mb-1">
-            {view === "archived"
-              ? search
-                ? "No matching archived candidates"
-                : "No archived candidates"
-              : hiredFilter
+        <Empty className="py-20 bg-muted/30 border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <UsersIcon className="w-6 h-6" />
+            </EmptyMedia>
+            <EmptyTitle>
+              {view === "archived"
                 ? search
-                  ? "No matching hired candidates"
-                  : "No hired candidates"
-                : search
-                  ? "No matching candidates"
-                  : "No candidates"}
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            {view === "archived"
-              ? "Candidates you delete are moved here and can be restored."
-              : hiredFilter
-                ? search
-                  ? "Try a different search term."
-                  : "Candidates with a hired application will appear here."
-                : search
-                  ? "Try a different search term."
-                  : "Add your first candidate to start building your talent pool."}
-          </p>
-        </div>
+                  ? "No matching archived candidates"
+                  : "No archived candidates"
+                : hiredFilter
+                  ? search
+                    ? "No matching hired candidates"
+                    : "No hired candidates"
+                  : search
+                    ? "No matching candidates"
+                    : "No candidates"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {view === "archived"
+                ? "Candidates you delete are moved here and can be restored."
+                : hiredFilter
+                  ? search
+                    ? "Try a different search term."
+                    : "Candidates with a hired application will appear here."
+                  : search
+                    ? "Try a different search term."
+                    : "Add your first candidate to start building your talent pool."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>

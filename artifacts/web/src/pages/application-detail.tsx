@@ -1,18 +1,21 @@
 import React, { useState } from "react";
-import { useParams } from "wouter";
+import { useParams, Link } from "wouter";
 import { 
   useGetApplication, 
   getGetApplicationQueryKey,
   useListNotes,
   useListInterviews,
   useListFeedback,
+  useListStages,
   useCreateNote,
   useCreateInterview,
   useCreateFeedback,
   useAnalyzeApplication,
+  useUpdateApplication,
   getListNotesQueryKey,
   getListInterviewsQueryKey,
-  getListFeedbackQueryKey
+  getListFeedbackQueryKey,
+  getListStagesQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -29,8 +32,51 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+
+type StatusAction = "hired" | "rejected" | "withdrawn";
+
+const STATUS_ACTION_COPY: Record<
+  StatusAction,
+  { label: string; title: string; description: string }
+> = {
+  hired: {
+    label: "Mark as Hired",
+    title: "Mark candidate as hired?",
+    description:
+      "This sets the application status to hired. You can still move the candidate between stages.",
+  },
+  rejected: {
+    label: "Reject",
+    title: "Reject this candidate?",
+    description:
+      "This sets the application status to rejected. The candidate will no longer be considered active.",
+  },
+  withdrawn: {
+    label: "Mark as Withdrawn",
+    title: "Mark application as withdrawn?",
+    description:
+      "This sets the application status to withdrawn, indicating the candidate is no longer pursuing the role.",
+  },
+};
 
 export default function ApplicationDetail() {
   const { id: idStr } = useParams();
@@ -59,11 +105,27 @@ export default function ApplicationDetail() {
     { query: { enabled: !!id, queryKey: getListFeedbackQueryKey(id) } }
   );
 
+  const { data: stages = [] } = useListStages(
+    application?.jobId ?? 0,
+    {
+      query: {
+        enabled: !!application?.jobId,
+        queryKey: getListStagesQueryKey(application?.jobId ?? 0),
+      },
+    }
+  );
+
   const createNote = useCreateNote();
   const createInterview = useCreateInterview();
   const createFeedback = useCreateFeedback();
   const analyzeApplication = useAnalyzeApplication();
+  const updateApplication = useUpdateApplication();
   const { toast } = useToast();
+
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [stageDialogOpen, setStageDialogOpen] = useState(false);
+  const [selectedStageId, setSelectedStageId] = useState("");
+  const [statusConfirm, setStatusConfirm] = useState<StatusAction | null>(null);
 
   const [interviewForm, setInterviewForm] = useState({
     scheduledAt: "",
@@ -111,11 +173,12 @@ export default function ApplicationDetail() {
         onSuccess: () => {
           setInterviewForm({
             scheduledAt: "",
-            type: "technical",
+            type: "video",
             interviewerName: "",
             location: "",
             notes: "",
           });
+          setScheduleOpen(false);
           queryClient.invalidateQueries({
             queryKey: getListInterviewsQueryKey(id),
           });
@@ -126,6 +189,56 @@ export default function ApplicationDetail() {
             title: "Failed to schedule interview.",
             variant: "destructive",
           }),
+      },
+    );
+  };
+
+  const handleMoveStage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedStageId) return;
+    updateApplication.mutate(
+      {
+        applicationId: id,
+        data: { stageId: parseInt(selectedStageId, 10) },
+      },
+      {
+        onSuccess: () => {
+          setStageDialogOpen(false);
+          queryClient.invalidateQueries({
+            queryKey: getGetApplicationQueryKey(id),
+          });
+          toast({ title: "Stage updated." });
+        },
+        onError: () =>
+          toast({
+            title: "Failed to move stage.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const handleStatusChange = (status: StatusAction) => {
+    updateApplication.mutate(
+      {
+        applicationId: id,
+        data: { status },
+      },
+      {
+        onSuccess: () => {
+          setStatusConfirm(null);
+          queryClient.invalidateQueries({
+            queryKey: getGetApplicationQueryKey(id),
+          });
+          toast({ title: `Application marked as ${status}.` });
+        },
+        onError: () => {
+          setStatusConfirm(null);
+          toast({
+            title: "Failed to update status.",
+            variant: "destructive",
+          });
+        },
       },
     );
   };
@@ -193,12 +306,12 @@ export default function ApplicationDetail() {
           </Avatar>
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              <a href={`/candidates/${application.candidateId}`} className="hover:underline hover:text-primary">
+              <Link href={`/candidates/${application.candidateId}`} className="hover:underline hover:text-primary">
                 {application.candidate?.firstName} {application.candidate?.lastName}
-              </a>
+              </Link>
             </h1>
             <div className="text-muted-foreground mt-1">
-              Applying for <a href={`/jobs/${application.jobId}`} className="font-medium text-foreground hover:underline">{application.job?.title}</a>
+              Applying for <Link href={`/jobs/${application.jobId}`} className="font-medium text-foreground hover:underline">{application.job?.title}</Link>
             </div>
           </div>
         </div>
@@ -556,18 +669,224 @@ export default function ApplicationDetail() {
           </Card>
           
           <div className="grid grid-cols-2 gap-2">
-            <button className="bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors">
+            <button
+              onClick={() => setScheduleOpen(true)}
+              className="bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors"
+            >
               Schedule
             </button>
             <button className="bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors">
               Email
             </button>
-            <button className="col-span-2 bg-primary text-primary-foreground rounded-md py-2 text-sm font-medium hover:opacity-90 transition-opacity">
+            <button
+              onClick={() => {
+                setSelectedStageId(String(application.stageId));
+                setStageDialogOpen(true);
+              }}
+              className="col-span-2 bg-primary text-primary-foreground rounded-md py-2 text-sm font-medium hover:opacity-90 transition-opacity"
+            >
               Move Stage
             </button>
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Status</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-2">
+              <button
+                onClick={() => setStatusConfirm("hired")}
+                disabled={application.status === "hired" || updateApplication.isPending}
+                className="rounded-md py-2 text-sm font-medium border border-green-200 bg-green-50 text-green-700 hover:bg-green-100 transition-colors disabled:opacity-50"
+              >
+                {STATUS_ACTION_COPY.hired.label}
+              </button>
+              <button
+                onClick={() => setStatusConfirm("rejected")}
+                disabled={application.status === "rejected" || updateApplication.isPending}
+                className="rounded-md py-2 text-sm font-medium border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:opacity-50"
+              >
+                {STATUS_ACTION_COPY.rejected.label}
+              </button>
+              <button
+                onClick={() => setStatusConfirm("withdrawn")}
+                disabled={application.status === "withdrawn" || updateApplication.isPending}
+                className="rounded-md py-2 text-sm font-medium border bg-background hover:bg-muted transition-colors disabled:opacity-50"
+              >
+                {STATUS_ACTION_COPY.withdrawn.label}
+              </button>
+            </CardContent>
+          </Card>
         </div>
       </div>
+
+      {/* Move Stage dialog */}
+      <Dialog open={stageDialogOpen} onOpenChange={setStageDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Move to Stage</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleMoveStage} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Pipeline Stage</Label>
+              <Select value={selectedStageId} onValueChange={setSelectedStageId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a stage" />
+                </SelectTrigger>
+                <SelectContent>
+                  {stages.map((stage) => (
+                    <SelectItem key={stage.id} value={String(stage.id)}>
+                      {stage.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setStageDialogOpen(false)}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  updateApplication.isPending ||
+                  !selectedStageId ||
+                  selectedStageId === String(application.stageId)
+                }
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                {updateApplication.isPending ? "Moving..." : "Move Stage"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Schedule interview dialog */}
+      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Schedule Interview</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleScheduleInterview} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="schedule-when">Date &amp; Time</Label>
+              <Input
+                id="schedule-when"
+                type="datetime-local"
+                value={interviewForm.scheduledAt}
+                onChange={(e) =>
+                  setInterviewForm({
+                    ...interviewForm,
+                    scheduledAt: e.target.value,
+                  })
+                }
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Type</Label>
+              <Select
+                value={interviewForm.type}
+                onValueChange={(v) =>
+                  setInterviewForm({ ...interviewForm, type: v })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="phone">Phone Screen</SelectItem>
+                  <SelectItem value="video">Video</SelectItem>
+                  <SelectItem value="technical">Technical</SelectItem>
+                  <SelectItem value="onsite">Onsite</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="schedule-interviewer">Interviewer</Label>
+              <Input
+                id="schedule-interviewer"
+                value={interviewForm.interviewerName}
+                onChange={(e) =>
+                  setInterviewForm({
+                    ...interviewForm,
+                    interviewerName: e.target.value,
+                  })
+                }
+                placeholder="Name"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="schedule-location">Location / Link</Label>
+              <Input
+                id="schedule-location"
+                value={interviewForm.location}
+                onChange={(e) =>
+                  setInterviewForm({
+                    ...interviewForm,
+                    location: e.target.value,
+                  })
+                }
+                placeholder="Video call or office"
+              />
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setScheduleOpen(false)}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={createInterview.isPending || !interviewForm.scheduledAt}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                {createInterview.isPending ? "Scheduling..." : "Schedule Interview"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Status change confirmation */}
+      <AlertDialog
+        open={statusConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setStatusConfirm(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {statusConfirm ? STATUS_ACTION_COPY[statusConfirm].title : ""}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {statusConfirm
+                ? STATUS_ACTION_COPY[statusConfirm].description
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                if (statusConfirm) handleStatusChange(statusConfirm);
+              }}
+              disabled={updateApplication.isPending}
+            >
+              {updateApplication.isPending ? "Updating..." : "Confirm"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageTransition>
   );
 }

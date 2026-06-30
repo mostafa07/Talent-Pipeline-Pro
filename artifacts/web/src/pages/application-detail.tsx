@@ -7,21 +7,24 @@ import {
   useListInterviews,
   useListFeedback,
   useListStages,
+  useListEmails,
   useCreateNote,
   useCreateInterview,
   useCreateFeedback,
   useAnalyzeApplication,
   useUpdateApplication,
+  useSendEmail,
   getListNotesQueryKey,
   getListInterviewsQueryKey,
   getListFeedbackQueryKey,
-  getListStagesQueryKey
+  getListStagesQueryKey,
+  getListEmailsQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format, formatDistanceToNow } from "date-fns";
-import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send, Sparkles } from "lucide-react";
+import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send, Sparkles, Mail } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,17 +118,29 @@ export default function ApplicationDetail() {
     }
   );
 
+  const {
+    data: emails = [],
+    isLoading: isEmailsLoading,
+    isError: isEmailsError,
+  } = useListEmails(
+    id,
+    { query: { enabled: !!id, queryKey: getListEmailsQueryKey(id) } }
+  );
+
   const createNote = useCreateNote();
   const createInterview = useCreateInterview();
   const createFeedback = useCreateFeedback();
   const analyzeApplication = useAnalyzeApplication();
   const updateApplication = useUpdateApplication();
+  const sendEmail = useSendEmail();
   const { toast } = useToast();
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [stageDialogOpen, setStageDialogOpen] = useState(false);
   const [selectedStageId, setSelectedStageId] = useState("");
   const [statusConfirm, setStatusConfirm] = useState<StatusAction | null>(null);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailForm, setEmailForm] = useState({ subject: "", body: "" });
 
   const [interviewForm, setInterviewForm] = useState({
     scheduledAt: "",
@@ -271,6 +286,42 @@ export default function ApplicationDetail() {
     );
   };
 
+  const handleOpenEmail = () => {
+    const candidateName = application?.candidate?.firstName || "there";
+    const jobTitle = application?.job?.title;
+    setEmailForm({
+      subject: jobTitle ? `Your application for ${jobTitle}` : "",
+      body: `Hi ${candidateName},\n\n`,
+    });
+    setEmailOpen(true);
+  };
+
+  const handleSendEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailForm.subject.trim() || !emailForm.body.trim()) return;
+    sendEmail.mutate(
+      {
+        applicationId: id,
+        data: { subject: emailForm.subject, body: emailForm.body },
+      },
+      {
+        onSuccess: () => {
+          setEmailForm({ subject: "", body: "" });
+          setEmailOpen(false);
+          queryClient.invalidateQueries({
+            queryKey: getListEmailsQueryKey(id),
+          });
+          toast({ title: "Email sent." });
+        },
+        onError: () =>
+          toast({
+            title: "Failed to send email.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
   const handleAnalyze = () => {
     analyzeApplication.mutate(
       { applicationId: id },
@@ -376,6 +427,7 @@ export default function ApplicationDetail() {
               <TabsTrigger value="notes" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Notes ({notes.length})</TabsTrigger>
               <TabsTrigger value="feedback" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Feedback ({feedbacks.length})</TabsTrigger>
               <TabsTrigger value="interviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Interviews ({interviews.length})</TabsTrigger>
+              <TabsTrigger value="emails" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Emails ({emails.length})</TabsTrigger>
             </TabsList>
             
             <TabsContent value="notes" className="pt-6 space-y-6">
@@ -647,6 +699,61 @@ export default function ApplicationDetail() {
                 <div className="text-center py-10 text-muted-foreground border border-dashed rounded-lg">No interviews scheduled.</div>
               )}
             </TabsContent>
+
+            <TabsContent value="emails" className="pt-6 space-y-6">
+              <div className="flex justify-end">
+                <button
+                  onClick={handleOpenEmail}
+                  className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium hover:opacity-90"
+                >
+                  <Mail className="w-4 h-4" /> Compose Email
+                </button>
+              </div>
+
+              {isEmailsLoading ? (
+                <div className="space-y-3">
+                  <div className="h-20 bg-muted rounded-lg animate-pulse" />
+                  <div className="h-20 bg-muted rounded-lg animate-pulse" />
+                </div>
+              ) : isEmailsError ? (
+                <div className="text-center py-10 text-muted-foreground border border-dashed rounded-lg">
+                  Failed to load emails. Please try again.
+                </div>
+              ) : emails.length ? (
+                <div className="space-y-4">
+                  {emails.map((email) => (
+                    <Card key={email.id}>
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between gap-3 mb-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
+                              <Mail className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="font-semibold text-sm truncate">{email.subject}</h4>
+                              {email.toEmail && (
+                                <div className="text-xs text-muted-foreground truncate">To: {email.toEmail}</div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className={`text-xs px-2 py-0.5 rounded capitalize ${
+                              email.type === 'manual' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
+                            }`}>
+                              {email.type.replace('_', ' ')}
+                            </span>
+                            <span className="text-xs text-muted-foreground">{format(new Date(email.createdAt), "MMM d")}</span>
+                          </div>
+                        </div>
+                        <p className="text-sm whitespace-pre-wrap text-muted-foreground">{email.body}</p>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10 text-muted-foreground border border-dashed rounded-lg">No emails sent yet.</div>
+              )}
+            </TabsContent>
           </Tabs>
         </div>
 
@@ -675,7 +782,10 @@ export default function ApplicationDetail() {
             >
               Schedule
             </button>
-            <button className="bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors">
+            <button
+              onClick={handleOpenEmail}
+              className="bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors"
+            >
               Email
             </button>
             <button
@@ -852,6 +962,84 @@ export default function ApplicationDetail() {
               </button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Email composer dialog */}
+      <Dialog open={emailOpen} onOpenChange={setEmailOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Email Candidate</DialogTitle>
+          </DialogHeader>
+          {application.candidate?.email ? (
+            <form onSubmit={handleSendEmail} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>To</Label>
+                <Input value={application.candidate.email} disabled readOnly />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="email-subject">Subject</Label>
+                <Input
+                  id="email-subject"
+                  value={emailForm.subject}
+                  onChange={(e) =>
+                    setEmailForm({ ...emailForm, subject: e.target.value })
+                  }
+                  placeholder="Subject"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="email-body">Message</Label>
+                <textarea
+                  id="email-body"
+                  value={emailForm.body}
+                  onChange={(e) =>
+                    setEmailForm({ ...emailForm, body: e.target.value })
+                  }
+                  placeholder="Write your message..."
+                  className="w-full min-h-[160px] p-3 rounded-lg border bg-background outline-none text-sm resize-none"
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <button
+                  type="button"
+                  onClick={() => setEmailOpen(false)}
+                  className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    sendEmail.isPending ||
+                    !emailForm.subject.trim() ||
+                    !emailForm.body.trim()
+                  }
+                  className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                >
+                  {sendEmail.isPending ? "Sending..." : "Send Email"}
+                </button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                This candidate has no email address on file. Add an email to
+                their profile before sending a message.
+              </p>
+              <DialogFooter>
+                <button
+                  type="button"
+                  onClick={() => setEmailOpen(false)}
+                  className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+                >
+                  Close
+                </button>
+              </DialogFooter>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

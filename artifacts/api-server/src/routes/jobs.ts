@@ -243,25 +243,33 @@ router.post("/jobs/:jobId/stages", async (req, res) => {
   if (!member) return;
   const body = CreateStageBody.parse(req.body);
 
-  let position = body.position;
-  if (position === undefined) {
-    const [{ max }] = await db
-      .select({ max: sql<number>`COALESCE(MAX(${stagesTable.position}), -1)` })
-      .from(stagesTable)
-      .where(eq(stagesTable.jobId, jobId));
-    position = Number(max) + 1;
-  }
+  const stage = await db.transaction(async (tx) => {
+    // Serialize concurrent stage creation per job so two inserts cannot
+    // derive (and collide on) the same auto-computed position.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${jobId})`);
 
-  const [stage] = await db
-    .insert(stagesTable)
-    .values({
-      jobId,
-      name: body.name,
-      position,
-      color: body.color ?? "#6366f1",
-      isFinal: body.isFinal ? 1 : 0,
-    })
-    .returning();
+    let position = body.position;
+    if (position === undefined) {
+      const [{ max }] = await tx
+        .select({ max: sql<number>`COALESCE(MAX(${stagesTable.position}), -1)` })
+        .from(stagesTable)
+        .where(eq(stagesTable.jobId, jobId));
+      position = Number(max) + 1;
+    }
+
+    const [created] = await tx
+      .insert(stagesTable)
+      .values({
+        jobId,
+        name: body.name,
+        position,
+        color: body.color ?? "#6366f1",
+        isFinal: body.isFinal ? 1 : 0,
+      })
+      .returning();
+
+    return created;
+  });
 
   res.status(201).json(CreateStageResponse.parse(serializeStage(stage)));
 });

@@ -8,8 +8,7 @@ import {
 } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 
-export function iso(value: Date | string | null | undefined): string {
-  if (!value) return new Date(0).toISOString();
+export function iso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 

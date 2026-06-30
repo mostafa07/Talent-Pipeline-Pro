@@ -480,7 +480,8 @@ export const DeleteStageResponse = zod.void()
 export const ListCandidatesQueryParams = zod.object({
   "companyId": zod.coerce.number(),
   "search": zod.coerce.string().optional(),
-  "archived": zod.coerce.boolean().optional().describe('When true, returns only archived candidates instead of active ones.')
+  "archived": zod.coerce.boolean().optional().describe('When true, returns only archived candidates instead of active ones.'),
+  "status": zod.enum(['hired']).optional().describe('When set to `hired`, returns only candidates that have at least one application with status `hired` (scoped to the active company).')
 })
 
 export const ListCandidatesResponseItem = zod.object({

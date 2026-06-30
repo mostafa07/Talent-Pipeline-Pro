@@ -602,5 +602,16 @@ search?: string;
  * When true, returns only archived candidates instead of active ones.
  */
 archived?: boolean;
+/**
+ * When set to `hired`, returns only candidates that have at least one application with status `hired` (scoped to the active company).
+ */
+status?: ListCandidatesStatus;
 };
+
+export type ListCandidatesStatus = typeof ListCandidatesStatus[keyof typeof ListCandidatesStatus];
+
+
+export const ListCandidatesStatus = {
+  hired: 'hired',
+} as const;
 

@@ -527,6 +527,15 @@ paths:
           description: When true, returns only archived candidates instead of active ones.
           schema:
             type: boolean
+        - name: status
+          in: query
+          required: false
+          description: >-
+            When set to `hired`, returns only candidates that have at least one
+            application with status `hired` (scoped to the active company).
+          schema:
+            type: string
+            enum: [hired]
       responses:
         "200":
           description: Candidates

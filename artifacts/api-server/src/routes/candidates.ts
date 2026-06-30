@@ -110,6 +110,15 @@ router.get("/candidates", async (req, res) => {
     );
     if (search) conditions.push(search);
   }
+  if (query.status === "hired") {
+    conditions.push(
+      sql`EXISTS (
+        SELECT 1 FROM ${applicationsTable}
+        WHERE ${applicationsTable.candidateId} = ${candidatesTable.id}
+          AND ${applicationsTable.status} = 'hired'
+      )`,
+    );
+  }
 
   const candidates = await db
     .select()

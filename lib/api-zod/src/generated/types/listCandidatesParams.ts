@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CompanyIdQueryParameter } from './companyIdQueryParameter';
+import type { ListCandidatesStatus } from './listCandidatesStatus';
 
 export type ListCandidatesParams = {
 companyId: CompanyIdQueryParameter;
@@ -14,4 +15,8 @@ search?: string;
  * When true, returns only archived candidates instead of active ones.
  */
 archived?: boolean;
+/**
+ * When set to `hired`, returns only candidates that have at least one application with status `hired` (scoped to the active company).
+ */
+status?: ListCandidatesStatus;
 };

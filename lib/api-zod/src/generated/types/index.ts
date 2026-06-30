@@ -44,6 +44,7 @@ export * from './jobGenerateInput';
 export * from './jobInput';
 export * from './jobUpdate';
 export * from './listCandidatesParams';
+export * from './listCandidatesStatus';
 export * from './listJobsParams';
 export * from './logoutSuccess';
 export * from './member';

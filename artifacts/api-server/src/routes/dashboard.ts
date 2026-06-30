@@ -52,13 +52,19 @@ router.get("/companies/:companyId/dashboard", async (req, res) => {
     );
 
   const [{ hires }] = await db
-    .select({ hires: count(applicationsTable.id) })
-    .from(applicationsTable)
-    .innerJoin(jobsTable, eq(applicationsTable.jobId, jobsTable.id))
+    .select({
+      hires: sql<number>`count(distinct ${candidatesTable.id})`.mapWith(Number),
+    })
+    .from(candidatesTable)
     .where(
       and(
-        eq(jobsTable.companyId, companyId),
-        eq(applicationsTable.status, "hired"),
+        eq(candidatesTable.companyId, companyId),
+        isNull(candidatesTable.archivedAt),
+        sql`EXISTS (
+          SELECT 1 FROM ${applicationsTable}
+          WHERE ${applicationsTable.candidateId} = ${candidatesTable.id}
+            AND ${applicationsTable.status} = 'hired'
+        )`,
       ),
     );
 

@@ -7,7 +7,7 @@ import {
 } from "@workspace/api-client-react";
 import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { MapPin, Briefcase, Mail, Plus, Search, RotateCcw } from "lucide-react";
@@ -46,10 +46,16 @@ export default function Candidates() {
   const [form, setForm] = useState(emptyForm);
   const [view, setView] = useState<"active" | "archived">("active");
 
-  const listParams =
-    view === "archived"
-      ? { companyId: companyId!, archived: true }
-      : { companyId: companyId! };
+  const searchString = useSearch();
+  const hiredFilter =
+    new URLSearchParams(searchString).get("status") === "hired" &&
+    view === "active";
+
+  const listParams = {
+    companyId: companyId!,
+    ...(view === "archived" ? { archived: true } : {}),
+    ...(hiredFilter ? { status: "hired" as const } : {}),
+  };
 
   const { data: candidates, isLoading } = useListCandidates(listParams, {
     query: {
@@ -205,6 +211,20 @@ export default function Candidates() {
         </button>
       </div>
 
+      {hiredFilter && (
+        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-2.5 rounded-md border border-primary/30 bg-primary/5">
+          <span className="text-sm text-foreground">
+            Showing only candidates with a hired application.
+          </span>
+          <button
+            onClick={() => navigate("/candidates")}
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            Clear filter
+          </button>
+        </div>
+      )}
+
       <div className="relative mb-8 max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
@@ -302,16 +322,24 @@ export default function Candidates() {
               ? search
                 ? "No matching archived candidates"
                 : "No archived candidates"
-              : search
-                ? "No matching candidates"
-                : "No candidates"}
+              : hiredFilter
+                ? search
+                  ? "No matching hired candidates"
+                  : "No hired candidates"
+                : search
+                  ? "No matching candidates"
+                  : "No candidates"}
           </h3>
           <p className="text-sm text-muted-foreground">
             {view === "archived"
               ? "Candidates you delete are moved here and can be restored."
-              : search
-                ? "Try a different search term."
-                : "Add your first candidate to start building your talent pool."}
+              : hiredFilter
+                ? search
+                  ? "Try a different search term."
+                  : "Candidates with a hired application will appear here."
+                : search
+                  ? "Try a different search term."
+                  : "Add your first candidate to start building your talent pool."}
           </p>
         </div>
       )}

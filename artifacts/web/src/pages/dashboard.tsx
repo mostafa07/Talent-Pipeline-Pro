@@ -92,7 +92,7 @@ export default function Dashboard() {
       label: "Hires",
       value: dashboard?.hires || 0,
       icon: CheckCircle,
-      href: "/candidates",
+      href: "/candidates?status=hired",
     },
   ];
 

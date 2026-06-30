@@ -9,7 +9,7 @@ import {
   activityTable,
   usersTable,
 } from "@workspace/db";
-import { and, count, eq, gte, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import {
   GetDashboardParams,
   GetDashboardResponse,
@@ -33,7 +33,12 @@ router.get("/companies/:companyId/dashboard", async (req, res) => {
   const [{ totalCandidates }] = await db
     .select({ totalCandidates: count(candidatesTable.id) })
     .from(candidatesTable)
-    .where(eq(candidatesTable.companyId, companyId));
+    .where(
+      and(
+        eq(candidatesTable.companyId, companyId),
+        isNull(candidatesTable.archivedAt),
+      ),
+    );
 
   const [{ activeApplications }] = await db
     .select({ activeApplications: count(applicationsTable.id) })

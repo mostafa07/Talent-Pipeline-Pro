@@ -13,7 +13,7 @@ import {
   usersTable,
   activityTable,
 } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import {
   ListJobApplicationsParams,
@@ -119,7 +119,12 @@ router.get("/jobs/:jobId/applications", async (req, res) => {
       eq(applicationsTable.candidateId, candidatesTable.id),
     )
     .innerJoin(jobsTable, eq(applicationsTable.jobId, jobsTable.id))
-    .where(eq(applicationsTable.jobId, jobId))
+    .where(
+      and(
+        eq(applicationsTable.jobId, jobId),
+        isNull(candidatesTable.archivedAt),
+      ),
+    )
     .orderBy(sql`${applicationsTable.appliedAt} DESC`);
 
   res.json(

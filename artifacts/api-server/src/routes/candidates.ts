@@ -6,7 +6,7 @@ import {
   applicationsTable,
   jobsTable,
 } from "@workspace/db";
-import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { and, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   ListCandidatesQueryParams,
   ListCandidatesResponse,
@@ -18,6 +18,9 @@ import {
   UpdateCandidateBody,
   UpdateCandidateResponse,
   DeleteCandidateParams,
+  RestoreCandidateParams,
+  RestoreCandidateResponse,
+  PermanentlyDeleteCandidateParams,
   ListResumesParams,
   ListResumesResponse,
   CreateResumeParams,
@@ -45,6 +48,7 @@ function serializeCandidate(c: typeof candidatesTable.$inferSelect) {
     location: c.location,
     linkedinUrl: c.linkedinUrl,
     avatarUrl: c.avatarUrl,
+    archivedAt: c.archivedAt ? iso(c.archivedAt) : null,
     createdAt: iso(c.createdAt),
   };
 }
@@ -66,7 +70,12 @@ router.get("/candidates", async (req, res) => {
   const member = await requireMember(req, res, query.companyId);
   if (!member) return;
 
-  const conditions = [eq(candidatesTable.companyId, query.companyId)];
+  const conditions = [
+    eq(candidatesTable.companyId, query.companyId),
+    query.archived === true
+      ? isNotNull(candidatesTable.archivedAt)
+      : isNull(candidatesTable.archivedAt),
+  ];
   if (query.search) {
     const term = `%${query.search}%`;
     const search = or(
@@ -221,6 +230,39 @@ router.patch("/candidates/:candidateId", async (req, res) => {
 
 router.delete("/candidates/:candidateId", async (req, res) => {
   const { candidateId } = DeleteCandidateParams.parse(req.params);
+  const companyId = await companyIdForCandidate(candidateId);
+  const member = await requireMember(req, res, companyId);
+  if (!member) return;
+
+  await db
+    .update(candidatesTable)
+    .set({ archivedAt: new Date() })
+    .where(eq(candidatesTable.id, candidateId));
+  res.status(204).end();
+});
+
+router.post("/candidates/:candidateId/restore", async (req, res) => {
+  const { candidateId } = RestoreCandidateParams.parse(req.params);
+  const companyId = await companyIdForCandidate(candidateId);
+  const member = await requireMember(req, res, companyId);
+  if (!member) return;
+
+  const [candidate] = await db
+    .update(candidatesTable)
+    .set({ archivedAt: null })
+    .where(eq(candidatesTable.id, candidateId))
+    .returning();
+
+  if (!candidate) {
+    res.status(404).json({ error: "Candidate not found" });
+    return;
+  }
+
+  res.json(RestoreCandidateResponse.parse(serializeCandidate(candidate)));
+});
+
+router.delete("/candidates/:candidateId/permanent", async (req, res) => {
+  const { candidateId } = PermanentlyDeleteCandidateParams.parse(req.params);
   const companyId = await companyIdForCandidate(candidateId);
   const member = await requireMember(req, res, companyId);
   if (!member) return;

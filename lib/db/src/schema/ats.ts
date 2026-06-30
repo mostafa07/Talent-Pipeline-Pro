@@ -162,6 +162,7 @@ export const candidatesTable = pgTable("candidates", {
   location: varchar("location"),
   linkedinUrl: varchar("linkedin_url"),
   avatarUrl: varchar("avatar_url"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

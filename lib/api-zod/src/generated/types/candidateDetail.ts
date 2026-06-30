@@ -27,6 +27,8 @@ export interface CandidateDetail {
   linkedinUrl?: string | null;
   /** @nullable */
   avatarUrl?: string | null;
+  /** @nullable */
+  archivedAt?: string | null;
   createdAt: string;
   resumes?: Resume[];
   applications?: Application[];

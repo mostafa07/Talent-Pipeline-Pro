@@ -3,13 +3,14 @@ import {
   useListCandidates,
   getListCandidatesQueryKey,
   useCreateCandidate,
+  useRestoreCandidate,
 } from "@workspace/api-client-react";
 import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
-import { MapPin, Briefcase, Mail, Plus, Search } from "lucide-react";
+import { MapPin, Briefcase, Mail, Plus, Search, RotateCcw } from "lucide-react";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -41,18 +42,45 @@ export default function Candidates() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
+  const [view, setView] = useState<"active" | "archived">("active");
 
-  const { data: candidates, isLoading } = useListCandidates(
-    { companyId: companyId! },
-    {
-      query: {
-        enabled: !!companyId,
-        queryKey: getListCandidatesQueryKey({ companyId: companyId! }),
-      },
+  const listParams =
+    view === "archived"
+      ? { companyId: companyId!, archived: true }
+      : { companyId: companyId! };
+
+  const { data: candidates, isLoading } = useListCandidates(listParams, {
+    query: {
+      enabled: !!companyId,
+      queryKey: getListCandidatesQueryKey(listParams),
     },
-  );
+  });
 
   const createCandidate = useCreateCandidate();
+  const restoreCandidate = useRestoreCandidate();
+
+  const handleRestore = (candidateId: number) => {
+    if (!companyId) return;
+    restoreCandidate.mutate(
+      { candidateId },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListCandidatesQueryKey({ companyId, archived: true }),
+          });
+          queryClient.invalidateQueries({
+            queryKey: getListCandidatesQueryKey({ companyId }),
+          });
+          toast({ title: "Candidate restored." });
+        },
+        onError: () =>
+          toast({
+            title: "Failed to restore candidate.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
 
   const filtered = useMemo(() => {
     if (!candidates) return [];
@@ -123,11 +151,36 @@ export default function Candidates() {
     <PageTransition className="p-8 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Candidates</h1>
+        {view === "active" && (
+          <button
+            onClick={() => setOpen(true)}
+            className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
+          >
+            <Plus className="w-4 h-4" /> Add Candidate
+          </button>
+        )}
+      </div>
+
+      <div className="inline-flex items-center rounded-md border bg-muted/40 p-1 mb-6">
         <button
-          onClick={() => setOpen(true)}
-          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
+          onClick={() => setView("active")}
+          className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+            view === "active"
+              ? "bg-background shadow-sm text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
         >
-          <Plus className="w-4 h-4" /> Add Candidate
+          Active
+        </button>
+        <button
+          onClick={() => setView("archived")}
+          className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+            view === "archived"
+              ? "bg-background shadow-sm text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Archived
         </button>
       </div>
 
@@ -191,10 +244,31 @@ export default function Candidates() {
                   )}
                 </div>
 
-                <div className="mt-4 pt-4 border-t text-xs text-muted-foreground flex justify-between">
+                <div className="mt-4 pt-4 border-t text-xs text-muted-foreground flex justify-between items-center">
                   <span>
-                    Added {format(new Date(candidate.createdAt), "MMM d, yyyy")}
+                    {view === "archived" && candidate.archivedAt
+                      ? `Archived ${format(
+                          new Date(candidate.archivedAt),
+                          "MMM d, yyyy",
+                        )}`
+                      : `Added ${format(
+                          new Date(candidate.createdAt),
+                          "MMM d, yyyy",
+                        )}`}
                   </span>
+                  {view === "archived" && (
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleRestore(candidate.id);
+                      }}
+                      disabled={restoreCandidate.isPending}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Restore
+                    </button>
+                  )}
                 </div>
               </Card>
             </Link>
@@ -203,12 +277,20 @@ export default function Candidates() {
       ) : (
         <div className="text-center py-20 bg-muted/30 rounded-lg border border-dashed">
           <h3 className="text-lg font-medium text-foreground mb-1">
-            {search ? "No matching candidates" : "No candidates"}
+            {view === "archived"
+              ? search
+                ? "No matching archived candidates"
+                : "No archived candidates"
+              : search
+                ? "No matching candidates"
+                : "No candidates"}
           </h3>
           <p className="text-sm text-muted-foreground">
-            {search
-              ? "Try a different search term."
-              : "Add your first candidate to start building your talent pool."}
+            {view === "archived"
+              ? "Candidates you delete are moved here and can be restored."
+              : search
+                ? "Try a different search term."
+                : "Add your first candidate to start building your talent pool."}
           </p>
         </div>
       )}

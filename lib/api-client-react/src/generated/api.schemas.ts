@@ -267,6 +267,8 @@ export interface Candidate {
   linkedinUrl?: string | null;
   /** @nullable */
   avatarUrl?: string | null;
+  /** @nullable */
+  archivedAt?: string | null;
   createdAt: string;
 }
 
@@ -325,6 +327,8 @@ export interface CandidateDetail {
   linkedinUrl?: string | null;
   /** @nullable */
   avatarUrl?: string | null;
+  /** @nullable */
+  archivedAt?: string | null;
   createdAt: string;
   resumes?: Resume[];
   applications?: Application[];
@@ -555,5 +559,9 @@ status?: string;
 export type ListCandidatesParams = {
 companyId: CompanyIdQueryParameter;
 search?: string;
+/**
+ * When true, returns only archived candidates instead of active ones.
+ */
+archived?: boolean;
 };
 

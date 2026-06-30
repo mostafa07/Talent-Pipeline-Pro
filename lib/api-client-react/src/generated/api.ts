@@ -2291,6 +2291,9 @@ export const getDeleteCandidateUrl = (candidateId: number,) => {
   return `/api/candidates/${candidateId}`
 }
 
+/**
+ * @summary Archive a candidate (soft delete; can be restored)
+ */
 export const deleteCandidate = async (candidateId: number, options?: RequestInit): Promise<void> => {
 
   return customFetch<void>(getDeleteCandidateUrl(candidateId),
@@ -2336,7 +2339,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteCandidateMutationError = ErrorType<unknown>
 
-    export const useDeleteCandidate = <TError = ErrorType<unknown>,
+    /**
+ * @summary Archive a candidate (soft delete; can be restored)
+ */
+export const useDeleteCandidate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCandidate>>, TError,{candidateId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof deleteCandidate>>,
@@ -2345,6 +2351,146 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteCandidateMutationOptions(options));
+    }
+
+export const getRestoreCandidateUrl = (candidateId: number,) => {
+
+
+
+
+  return `/api/candidates/${candidateId}/restore`
+}
+
+/**
+ * @summary Restore an archived candidate
+ */
+export const restoreCandidate = async (candidateId: number, options?: RequestInit): Promise<Candidate> => {
+
+  return customFetch<Candidate>(getRestoreCandidateUrl(candidateId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRestoreCandidateMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreCandidate>>, TError,{candidateId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreCandidate>>, TError,{candidateId: number}, TContext> => {
+
+const mutationKey = ['restoreCandidate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreCandidate>>, {candidateId: number}> = (props) => {
+          const {candidateId} = props ?? {};
+
+          return  restoreCandidate(candidateId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof restoreCandidate>>>
+
+    export type RestoreCandidateMutationError = ErrorType<Error>
+
+    /**
+ * @summary Restore an archived candidate
+ */
+export const useRestoreCandidate = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreCandidate>>, TError,{candidateId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof restoreCandidate>>,
+        TError,
+        {candidateId: number},
+        TContext
+      > => {
+      return useMutation(getRestoreCandidateMutationOptions(options));
+    }
+
+export const getPermanentlyDeleteCandidateUrl = (candidateId: number,) => {
+
+
+
+
+  return `/api/candidates/${candidateId}/permanent`
+}
+
+/**
+ * @summary Permanently delete a candidate and all linked data
+ */
+export const permanentlyDeleteCandidate = async (candidateId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getPermanentlyDeleteCandidateUrl(candidateId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getPermanentlyDeleteCandidateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof permanentlyDeleteCandidate>>, TError,{candidateId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof permanentlyDeleteCandidate>>, TError,{candidateId: number}, TContext> => {
+
+const mutationKey = ['permanentlyDeleteCandidate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof permanentlyDeleteCandidate>>, {candidateId: number}> = (props) => {
+          const {candidateId} = props ?? {};
+
+          return  permanentlyDeleteCandidate(candidateId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PermanentlyDeleteCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof permanentlyDeleteCandidate>>>
+
+    export type PermanentlyDeleteCandidateMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Permanently delete a candidate and all linked data
+ */
+export const usePermanentlyDeleteCandidate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof permanentlyDeleteCandidate>>, TError,{candidateId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof permanentlyDeleteCandidate>>,
+        TError,
+        {candidateId: number},
+        TContext
+      > => {
+      return useMutation(getPermanentlyDeleteCandidateMutationOptions(options));
     }
 
 export const getListResumesUrl = (candidateId: number,) => {

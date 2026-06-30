@@ -479,7 +479,8 @@ export const DeleteStageResponse = zod.void()
 
 export const ListCandidatesQueryParams = zod.object({
   "companyId": zod.coerce.number(),
-  "search": zod.coerce.string().optional()
+  "search": zod.coerce.string().optional(),
+  "archived": zod.coerce.boolean().optional().describe('When true, returns only archived candidates instead of active ones.')
 })
 
 export const ListCandidatesResponseItem = zod.object({
@@ -494,6 +495,7 @@ export const ListCandidatesResponseItem = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })
 export const ListCandidatesResponse = zod.array(ListCandidatesResponseItem)
@@ -528,6 +530,7 @@ export const CreateCandidateResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })
 
@@ -548,6 +551,7 @@ export const GetCandidateResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "resumes": zod.array(zod.object({
   "id": zod.number(),
@@ -581,6 +585,7 @@ export const GetCandidateResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 }).nullish(),
   "jobTitle": zod.string().nullish()
@@ -620,15 +625,53 @@ export const UpdateCandidateResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })
 
 
+/**
+ * @summary Archive a candidate (soft delete; can be restored)
+ */
 export const DeleteCandidateParams = zod.object({
   "candidateId": zod.coerce.number()
 })
 
 export const DeleteCandidateResponse = zod.void()
+
+
+/**
+ * @summary Restore an archived candidate
+ */
+export const RestoreCandidateParams = zod.object({
+  "candidateId": zod.coerce.number()
+})
+
+export const RestoreCandidateResponse = zod.object({
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Permanently delete a candidate and all linked data
+ */
+export const PermanentlyDeleteCandidateParams = zod.object({
+  "candidateId": zod.coerce.number()
+})
+
+export const PermanentlyDeleteCandidateResponse = zod.void()
 
 
 export const ListResumesParams = zod.object({
@@ -698,6 +741,7 @@ export const ListJobApplicationsResponseItem = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 }).nullish(),
   "jobTitle": zod.string().nullish()
@@ -738,6 +782,7 @@ export const CreateApplicationResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 }).nullish(),
   "jobTitle": zod.string().nullish()
@@ -771,6 +816,7 @@ export const GetApplicationResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 }).nullish(),
   "job": zod.object({
@@ -834,6 +880,7 @@ export const UpdateApplicationResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 }).nullish(),
   "jobTitle": zod.string().nullish()
@@ -877,6 +924,7 @@ export const AnalyzeApplicationResponse = zod.object({
   "location": zod.string().nullish(),
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
   "createdAt": zod.string()
 }).nullish(),
   "jobTitle": zod.string().nullish()

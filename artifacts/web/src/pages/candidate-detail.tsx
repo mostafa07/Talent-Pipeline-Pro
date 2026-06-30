@@ -7,6 +7,8 @@ import {
   useUpdateCandidate,
   useCreateResume,
   useDeleteCandidate,
+  useRestoreCandidate,
+  usePermanentlyDeleteCandidate,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,7 +21,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { Trash2 } from "lucide-react";
+import { Trash2, RotateCcw, Archive } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download } from "lucide-react";
@@ -50,11 +52,14 @@ export default function CandidateDetail() {
   const updateCandidate = useUpdateCandidate();
   const createResume = useCreateResume();
   const deleteCandidate = useDeleteCandidate();
+  const restoreCandidate = useRestoreCandidate();
+  const permanentlyDeleteCandidate = usePermanentlyDeleteCandidate();
   const [, navigate] = useLocation();
 
   const [editOpen, setEditOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [permanentOpen, setPermanentOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     firstName: "",
     lastName: "",
@@ -117,20 +122,69 @@ export default function CandidateDetail() {
     );
   };
 
+  const invalidateLists = () => {
+    if (!candidate) return;
+    queryClient.invalidateQueries({
+      queryKey: getListCandidatesQueryKey({ companyId: candidate.companyId }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: getListCandidatesQueryKey({
+        companyId: candidate.companyId,
+        archived: true,
+      }),
+    });
+  };
+
   const handleDelete = () => {
     deleteCandidate.mutate(
       { candidateId: id },
       {
         onSuccess: () => {
-          if (candidate) {
-            queryClient.invalidateQueries({
-              queryKey: getListCandidatesQueryKey({
-                companyId: candidate.companyId,
-              }),
-            });
-          }
+          invalidateLists();
           setDeleteOpen(false);
-          toast({ title: "Candidate deleted." });
+          toast({
+            title: "Candidate archived.",
+            description: "You can restore them from the Archived view.",
+          });
+          navigate("/candidates");
+        },
+        onError: () =>
+          toast({
+            title: "Failed to archive candidate.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const handleRestore = () => {
+    restoreCandidate.mutate(
+      { candidateId: id },
+      {
+        onSuccess: () => {
+          invalidateLists();
+          queryClient.invalidateQueries({
+            queryKey: getGetCandidateQueryKey(id),
+          });
+          toast({ title: "Candidate restored." });
+        },
+        onError: () =>
+          toast({
+            title: "Failed to restore candidate.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const handlePermanentDelete = () => {
+    permanentlyDeleteCandidate.mutate(
+      { candidateId: id },
+      {
+        onSuccess: () => {
+          invalidateLists();
+          setPermanentOpen(false);
+          toast({ title: "Candidate permanently deleted." });
           navigate("/candidates");
         },
         onError: () =>
@@ -233,20 +287,57 @@ export default function CandidateDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={openEdit}
-            className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
-          >
-            Edit Profile
-          </button>
-          <button
-            onClick={() => setDeleteOpen(true)}
-            className="px-3 py-2 border border-destructive/30 text-destructive rounded-md text-sm font-medium hover:bg-destructive/10 flex items-center gap-1.5"
-          >
-            <Trash2 className="w-4 h-4" /> Delete
-          </button>
+          {candidate.archivedAt ? (
+            <>
+              <button
+                onClick={handleRestore}
+                disabled={restoreCandidate.isPending}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <RotateCcw className="w-4 h-4" />{" "}
+                {restoreCandidate.isPending ? "Restoring..." : "Restore"}
+              </button>
+              <button
+                onClick={() => setPermanentOpen(true)}
+                className="px-3 py-2 border border-destructive/30 text-destructive rounded-md text-sm font-medium hover:bg-destructive/10 flex items-center gap-1.5"
+              >
+                <Trash2 className="w-4 h-4" /> Delete Permanently
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={openEdit}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Edit Profile
+              </button>
+              <button
+                onClick={() => setDeleteOpen(true)}
+                className="px-3 py-2 border border-destructive/30 text-destructive rounded-md text-sm font-medium hover:bg-destructive/10 flex items-center gap-1.5"
+              >
+                <Trash2 className="w-4 h-4" /> Delete
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {candidate.archivedAt && (
+        <div className="flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+          <Archive className="w-4 h-4 flex-shrink-0" />
+          <span>
+            This candidate is archived
+            {candidate.archivedAt
+              ? ` (archived ${format(
+                  new Date(candidate.archivedAt),
+                  "MMM d, yyyy",
+                )})`
+              : ""}
+            . They and their applications are hidden until restored.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-8">
@@ -396,7 +487,40 @@ export default function CandidateDetail() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Delete {candidate.firstName} {candidate.lastName}?
+              Archive {candidate.firstName} {candidate.lastName}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This hides the candidate
+              {candidate.applications?.length
+                ? ` and their ${candidate.applications.length} application${
+                    candidate.applications.length === 1 ? "" : "s"
+                  }`
+                : ""}{" "}
+              from your active lists and pipeline. Nothing is destroyed — you can
+              restore them anytime from the Archived view.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
+              disabled={deleteCandidate.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteCandidate.isPending ? "Archiving..." : "Archive Candidate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={permanentOpen} onOpenChange={setPermanentOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Permanently delete {candidate.firstName} {candidate.lastName}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the candidate and everything linked to
@@ -414,12 +538,14 @@ export default function CandidateDetail() {
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
-                handleDelete();
+                handlePermanentDelete();
               }}
-              disabled={deleteCandidate.isPending}
+              disabled={permanentlyDeleteCandidate.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteCandidate.isPending ? "Deleting..." : "Delete Candidate"}
+              {permanentlyDeleteCandidate.isPending
+                ? "Deleting..."
+                : "Delete Permanently"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

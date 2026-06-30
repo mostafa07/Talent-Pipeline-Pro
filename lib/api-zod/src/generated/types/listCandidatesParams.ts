@@ -10,4 +10,8 @@ import type { CompanyIdQueryParameter } from './companyIdQueryParameter';
 export type ListCandidatesParams = {
 companyId: CompanyIdQueryParameter;
 search?: string;
+/**
+ * When true, returns only archived candidates instead of active ones.
+ */
+archived?: boolean;
 };

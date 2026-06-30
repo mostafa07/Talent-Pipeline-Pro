@@ -519,6 +519,12 @@ paths:
           required: false
           schema:
             type: string
+        - name: archived
+          in: query
+          required: false
+          description: When true, returns only archived candidates instead of active ones.
+          schema:
+            type: boolean
       responses:
         "200":
           description: Candidates
@@ -589,12 +595,45 @@ paths:
                 $ref: "#/components/schemas/Candidate"
     delete:
       operationId: deleteCandidate
+      summary: Archive a candidate (soft delete; can be restored)
       tags: [candidates]
       parameters:
         - $ref: "#/components/parameters/CandidateId"
       responses:
         "204":
-          description: Deleted
+          description: Archived
+
+  /candidates/{candidateId}/restore:
+    post:
+      operationId: restoreCandidate
+      summary: Restore an archived candidate
+      tags: [candidates]
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /candidates/{candidateId}/permanent:
+    delete:
+      operationId: permanentlyDeleteCandidate
+      summary: Permanently delete a candidate and all linked data
+      tags: [candidates]
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+      responses:
+        "204":
+          description: Permanently deleted
 
   /candidates/{candidateId}/resumes:
     get:
@@ -1358,6 +1397,8 @@ components:
           type: ["string", "null"]
         avatarUrl:
           type: ["string", "null"]
+        archivedAt:
+          type: ["string", "null"]
         createdAt:
           type: string
     CandidateDetail:
@@ -1385,6 +1426,8 @@ components:
         linkedinUrl:
           type: ["string", "null"]
         avatarUrl:
+          type: ["string", "null"]
+        archivedAt:
           type: ["string", "null"]
         createdAt:
           type: string

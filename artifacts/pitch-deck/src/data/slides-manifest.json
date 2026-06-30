@@ -1,0 +1,74 @@
+[
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567801",
+    "position": 1,
+    "filepath": "src/pages/slides/Slide1Title.tsx",
+    "title": "TalentFlow",
+    "description": "Title slide — multi-tenant ATS SaaS for modern recruiting teams",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567802",
+    "position": 2,
+    "filepath": "src/pages/slides/Slide2Problem.tsx",
+    "title": "The Problem",
+    "description": "Recruiting is fragmented — scattered tools, no single view of candidates",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567803",
+    "position": 3,
+    "filepath": "src/pages/slides/Slide3WhatItDoes.tsx",
+    "title": "What TalentFlow Does",
+    "description": "One workspace for every hire — jobs, Kanban board, collaboration",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567804",
+    "position": 4,
+    "filepath": "src/pages/slides/Slide4Kanban.tsx",
+    "title": "Kanban Hiring Pipeline",
+    "description": "Drag-and-drop pipeline with swimlanes, stage moves, and auto emails",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567805",
+    "position": 5,
+    "filepath": "src/pages/slides/Slide5AIAnalysis.tsx",
+    "title": "AI Candidate Analysis",
+    "description": "Score candidates against job requirements via OpenAI — ranked shortlist in seconds",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567806",
+    "position": 6,
+    "filepath": "src/pages/slides/Slide6MultiTenant.tsx",
+    "title": "Multi-Tenant Architecture",
+    "description": "Isolated company workspaces with role-based access — admin, recruiter, interviewer",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567807",
+    "position": 7,
+    "filepath": "src/pages/slides/Slide7TechStack.tsx",
+    "title": "Tech Stack",
+    "description": "Node.js, Express, PostgreSQL, Drizzle, React, Expo, OpenAI, Orval codegen",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567808",
+    "position": 8,
+    "filepath": "src/pages/slides/Slide8CurrentState.tsx",
+    "title": "Current State",
+    "description": "What's live and what's in progress as of mid-2026",
+    "speakerNotes": ""
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567809",
+    "position": 9,
+    "filepath": "src/pages/slides/Slide9Closing.tsx",
+    "title": "TalentFlow",
+    "description": "Closing slide — built for recruiting teams who move fast",
+    "speakerNotes": ""
+  }
+]

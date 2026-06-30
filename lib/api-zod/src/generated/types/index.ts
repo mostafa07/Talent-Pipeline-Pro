@@ -61,3 +61,5 @@ export * from './stageCount';
 export * from './stageInput';
 export * from './stageUpdate';
 export * from './successResult';
+export * from './uploadUrlRequest';
+export * from './uploadUrlResponse';

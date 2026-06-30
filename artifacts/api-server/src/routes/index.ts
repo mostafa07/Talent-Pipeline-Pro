@@ -6,6 +6,7 @@ import jobsRouter from "./jobs";
 import candidatesRouter from "./candidates";
 import applicationsRouter from "./applications";
 import dashboardRouter from "./dashboard";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(jobsRouter);
 router.use(candidatesRouter);
 router.use(applicationsRouter);
 router.use(dashboardRouter);
+router.use(storageRouter);
 
 export default router;

@@ -1,2 +1,3 @@
 - [Enum alignment UI↔DB](enum-alignment.md) — generated Zod bodies type enum fields as plain `string`, so invalid select values reach the DB and 500; keep UI <Select> values matching pgEnum members.
 - [Stage position uniqueness](stage-position-uniqueness.md) — (job_id,position) unique index is the final guard; detect 23505 by walking the Drizzle error cause chain, not top-level err.code.
+- [pdf-parse v2 API](pdf-parse-v2-api.md) — v2 has no default export; use `new PDFParse({data}).getText()`. v1-style import breaks typecheck + runtime.

@@ -374,8 +374,38 @@ export interface CandidateUpdate {
 export interface ResumeInput {
   /** @minLength 1 */
   fileName: string;
+  /** Object storage path (e.g. `/objects/uploads/uuid`) of the uploaded file. */
   fileUrl?: string;
+  /** MIME type of the uploaded file, used to select the text extractor. */
+  contentType?: string;
+  /** Optional pre-extracted plain text. When omitted and fileUrl points to a stored file, the server extracts text from the file. */
   content?: string;
+}
+
+export interface UploadUrlRequest {
+  /**
+     * Original file name.
+     * @minLength 1
+     */
+  name: string;
+  /**
+     * File size in bytes.
+     * @minimum 1
+     */
+  size: number;
+  /**
+     * MIME type of the file (e.g. `application/pdf`).
+     * @minLength 1
+     */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  /** Presigned GCS URL for PUT upload. */
+  uploadURL: string;
+  /** Normalized object path (e.g. `/objects/uploads/uuid`). Store this in your database. */
+  objectPath: string;
+  metadata?: UploadUrlRequest;
 }
 
 export interface ApplicationDetail {

@@ -33,6 +33,10 @@ import {
   iso,
   requireMember,
 } from "../lib/ats";
+import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
+import { extractResumeText } from "../lib/resumeText";
+
+const objectStorageService = new ObjectStorageService();
 
 const router: IRouter = Router();
 
@@ -303,6 +307,25 @@ router.post("/candidates/:candidateId/resumes", async (req, res) => {
   if (!member) return;
   const body = CreateResumeBody.parse(req.body);
 
+  let content = body.content ?? null;
+
+  if (!content && body.fileUrl && body.fileUrl.startsWith("/objects/")) {
+    try {
+      const file = await objectStorageService.getObjectEntityFile(body.fileUrl);
+      content = await extractResumeText(
+        file,
+        body.fileName,
+        body.contentType ?? "",
+      );
+    } catch (err) {
+      if (err instanceof ObjectNotFoundError) {
+        res.status(400).json({ error: "Uploaded file not found in storage" });
+        return;
+      }
+      req.log.error({ err }, "Resume text extraction failed");
+    }
+  }
+
   const [{ max }] = await db
     .select({ max: sql<number>`COALESCE(MAX(${resumesTable.version}), 0)` })
     .from(resumesTable)
@@ -314,7 +337,7 @@ router.post("/candidates/:candidateId/resumes", async (req, res) => {
       candidateId,
       fileName: body.fileName,
       fileUrl: body.fileUrl,
-      content: body.content,
+      content,
       version: Number(max) + 1,
     })
     .returning();

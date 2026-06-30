@@ -22,9 +22,10 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 import { Trash2, RotateCcw, Archive } from "lucide-react";
+import { useUpload } from "@workspace/object-storage-web";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download } from "lucide-react";
+import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download, UploadCloud } from "lucide-react";
 import { PageTransition } from "@/lib/motion";
 import { format } from "date-fns";
 import {
@@ -35,7 +36,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -71,11 +71,8 @@ export default function CandidateDetail() {
     location: "",
     linkedinUrl: "",
   });
-  const [resumeForm, setResumeForm] = useState({
-    fileName: "",
-    fileUrl: "",
-    content: "",
-  });
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const { uploadFile, isUploading } = useUpload();
 
   const openEdit = () => {
     if (!candidate) return;
@@ -229,16 +226,23 @@ export default function CandidateDetail() {
     );
   };
 
-  const handleUpload = (e: React.FormEvent) => {
+  const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resumeForm.fileName.trim()) return;
+    if (!resumeFile) return;
+
+    const uploaded = await uploadFile(resumeFile);
+    if (!uploaded) {
+      toast({ title: "Failed to upload file.", variant: "destructive" });
+      return;
+    }
+
     createResume.mutate(
       {
         candidateId: id,
         data: {
-          fileName: resumeForm.fileName.trim(),
-          fileUrl: resumeForm.fileUrl || undefined,
-          content: resumeForm.content || undefined,
+          fileName: resumeFile.name,
+          fileUrl: uploaded.objectPath,
+          contentType: resumeFile.type || undefined,
         },
       },
       {
@@ -246,9 +250,9 @@ export default function CandidateDetail() {
           queryClient.invalidateQueries({
             queryKey: getGetCandidateQueryKey(id),
           });
-          setResumeForm({ fileName: "", fileUrl: "", content: "" });
+          setResumeFile(null);
           setUploadOpen(false);
-          toast({ title: "Document added." });
+          toast({ title: "Document uploaded." });
         },
         onError: () =>
           toast({ title: "Failed to add document.", variant: "destructive" }),
@@ -473,7 +477,11 @@ export default function CandidateDetail() {
                       </div>
                       {resume.fileUrl && (
                         <a
-                          href={resume.fileUrl}
+                          href={
+                            resume.fileUrl.startsWith("/objects/")
+                              ? `/api/storage${resume.fileUrl}`
+                              : resume.fileUrl
+                          }
                           target="_blank"
                           rel="noreferrer"
                           className="p-2 text-muted-foreground hover:text-foreground"
@@ -701,52 +709,52 @@ export default function CandidateDetail() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+      <Dialog
+        open={uploadOpen}
+        onOpenChange={(open) => {
+          setUploadOpen(open);
+          if (!open) setResumeFile(null);
+        }}
+      >
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Add Document</DialogTitle>
+            <DialogTitle>Upload Document</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleUpload} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="resume-fileName">File Name</Label>
-              <Input
-                id="resume-fileName"
-                value={resumeForm.fileName}
-                onChange={(e) =>
-                  setResumeForm({ ...resumeForm, fileName: e.target.value })
-                }
-                placeholder="jane_doe_resume.pdf"
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="resume-url">File URL (optional)</Label>
-              <Input
-                id="resume-url"
-                value={resumeForm.fileUrl}
-                onChange={(e) =>
-                  setResumeForm({ ...resumeForm, fileUrl: e.target.value })
-                }
-                placeholder="https://..."
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="resume-content">
-                Text Content (optional, used for AI analysis)
-              </Label>
-              <Textarea
-                id="resume-content"
-                value={resumeForm.content}
-                onChange={(e) =>
-                  setResumeForm({ ...resumeForm, content: e.target.value })
-                }
-                rows={5}
-                placeholder="Paste the resume text here"
+              <Label htmlFor="resume-file">Resume / Document File</Label>
+              <label
+                htmlFor="resume-file"
+                className="flex flex-col items-center justify-center gap-2 border-2 border-dashed rounded-lg py-8 px-4 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/40 transition-colors"
+              >
+                <UploadCloud className="w-8 h-8 text-muted-foreground" />
+                {resumeFile ? (
+                  <span className="text-sm font-medium break-all">
+                    {resumeFile.name}
+                  </span>
+                ) : (
+                  <>
+                    <span className="text-sm font-medium">
+                      Click to choose a file
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      PDF, DOCX, or TXT
+                    </span>
+                  </>
+                )}
+              </label>
+              <input
+                id="resume-file"
+                type="file"
+                accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                className="sr-only"
+                onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)}
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              A new version is created automatically each time you add a document
-              for this candidate.
+              The file is stored securely and its text is extracted automatically
+              for AI analysis. A new version is created each time you upload a
+              document for this candidate.
             </p>
             <DialogFooter>
               <button
@@ -758,10 +766,14 @@ export default function CandidateDetail() {
               </button>
               <button
                 type="submit"
-                disabled={createResume.isPending}
+                disabled={!resumeFile || isUploading || createResume.isPending}
                 className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
               >
-                {createResume.isPending ? "Adding..." : "Add Document"}
+                {isUploading
+                  ? "Uploading..."
+                  : createResume.isPending
+                    ? "Saving..."
+                    : "Upload Document"}
               </button>
             </DialogFooter>
           </form>

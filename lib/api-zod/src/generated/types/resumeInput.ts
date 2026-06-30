@@ -9,6 +9,10 @@
 export interface ResumeInput {
   /** @minLength 1 */
   fileName: string;
+  /** Object storage path (e.g. `/objects/uploads/uuid`) of the uploaded file. */
   fileUrl?: string;
+  /** MIME type of the uploaded file, used to select the text extractor. */
+  contentType?: string;
+  /** Optional pre-extracted plain text. When omitted and fileUrl points to a stored file, the server extracts text from the file. */
   content?: string;
 }

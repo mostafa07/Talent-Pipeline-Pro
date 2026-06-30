@@ -1,8 +1,19 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "DkwZWQ6ZW7E34HBy813bj"
 uri = "file://artifacts/mobile/assets/images/icon.png"
 type = "image"
 title = "generated_image"
+
+[[outputs]]
+id = "7fmC6cqdlgUmaQWLvTGPl"
+uri = "file://.local/outputs/Talent-Pipeline-Pro.pptx"
+type = "slides"
+title = "Talent Pipeline Pro.pptx"
+
+[[outputs]]
+id = "9Okd4JKQDYqCyFSQKGHh1"
+uri = "file://.local/outputs/Talent-Pipeline-Pro.pdf"
+type = "pdf"
+title = "Talent Pipeline Pro.pdf"

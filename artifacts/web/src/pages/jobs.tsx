@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   useListJobs,
   getListJobsQueryKey,
@@ -8,7 +8,13 @@ import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
-import { MapPin, Briefcase as BriefcaseIcon, Users, Plus } from "lucide-react";
+import {
+  MapPin,
+  Briefcase as BriefcaseIcon,
+  Users,
+  Plus,
+  Search,
+} from "lucide-react";
 import { Link } from "wouter";
 import {
   Dialog,
@@ -45,6 +51,9 @@ export default function Jobs() {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [department, setDepartment] = useState("all");
 
   const { data: jobs, isLoading } = useListJobs(
     { companyId: companyId! },
@@ -57,6 +66,29 @@ export default function Jobs() {
   );
 
   const createJob = useCreateJob();
+
+  const departments = useMemo(() => {
+    const set = new Set<string>();
+    jobs?.forEach((j) => j.department && set.add(j.department));
+    return [...set].sort();
+  }, [jobs]);
+
+  const filtered = useMemo(() => {
+    if (!jobs) return [];
+    const q = search.trim().toLowerCase();
+    return jobs.filter((job) => {
+      if (statusFilter !== "all" && job.status !== statusFilter) return false;
+      if (department !== "all" && job.department !== department) return false;
+      if (q) {
+        const haystack = [job.title, job.department, job.location]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [jobs, search, statusFilter, department]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,15 +133,66 @@ export default function Jobs() {
         </button>
       </div>
 
+      <div className="flex flex-col sm:flex-row gap-3 mb-6">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by title, department, location..."
+            className="pl-9"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full sm:w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="open">Open</SelectItem>
+            <SelectItem value="draft">Draft</SelectItem>
+            <SelectItem value="closed">Closed</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {departments.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-6">
+          <button
+            onClick={() => setDepartment("all")}
+            className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+              department === "all"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "hover:bg-muted"
+            }`}
+          >
+            All departments
+          </button>
+          {departments.map((dept) => (
+            <button
+              key={dept}
+              onClick={() => setDepartment(dept)}
+              className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                department === dept
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "hover:bg-muted"
+              }`}
+            >
+              {dept}
+            </button>
+          ))}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-32 bg-muted animate-pulse rounded-lg"></div>
           ))}
         </div>
-      ) : jobs?.length ? (
+      ) : filtered.length ? (
         <div className="grid gap-4">
-          {jobs.map((job) => (
+          {filtered.map((job) => (
             <Link key={job.id} href={`/jobs/${job.id}`} className="block group">
               <Card className="p-6 transition-all hover:border-primary/50 hover:shadow-md cursor-pointer">
                 <div className="flex items-start justify-between">
@@ -163,10 +246,12 @@ export default function Jobs() {
         <div className="text-center py-20 bg-muted/30 rounded-lg border border-dashed">
           <BriefcaseIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-20" />
           <h3 className="text-lg font-medium text-foreground mb-1">
-            No jobs found
+            {jobs?.length ? "No matching jobs" : "No jobs found"}
           </h3>
           <p className="text-sm text-muted-foreground">
-            Create your first job posting to start tracking candidates.
+            {jobs?.length
+              ? "Try adjusting your search or filters."
+              : "Create your first job posting to start tracking candidates."}
           </p>
         </div>
       )}

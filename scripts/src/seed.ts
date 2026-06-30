@@ -78,6 +78,7 @@ async function main() {
       department: "Engineering",
       location: "Remote (US)",
       employmentType: "full_time" as const,
+      status: "open" as const,
       description:
         "Build and scale the services that power our autonomous fleet platform.",
       requirements:
@@ -88,6 +89,7 @@ async function main() {
       department: "Design",
       location: "New York, NY",
       employmentType: "full_time" as const,
+      status: "open" as const,
       description:
         "Own the end-to-end design of operator-facing tooling for our robots.",
       requirements:
@@ -98,9 +100,53 @@ async function main() {
       department: "Engineering",
       location: "Remote",
       employmentType: "contract" as const,
+      status: "open" as const,
       description: "Harden our CI/CD and Kubernetes deployment pipelines.",
       requirements:
         "Deep Kubernetes, Terraform, and observability experience. Strong scripting. Security-minded.",
+    },
+    {
+      title: "Frontend Engineer",
+      department: "Engineering",
+      location: "Austin, TX",
+      employmentType: "full_time" as const,
+      status: "open" as const,
+      description:
+        "Craft the operator dashboards and fleet-monitoring UI in React.",
+      requirements:
+        "3+ years React/TypeScript. Strong CSS and accessibility. Experience with real-time data and charting libraries.",
+    },
+    {
+      title: "Robotics Software Intern",
+      department: "Engineering",
+      location: "Boston, MA",
+      employmentType: "internship" as const,
+      status: "draft" as const,
+      description:
+        "Support the perception team on data pipelines and tooling over the summer.",
+      requirements:
+        "Currently pursuing CS or robotics degree. Python proficiency. Coursework in ML or controls a plus.",
+    },
+    {
+      title: "Talent Partner",
+      department: "People",
+      location: "Remote (US)",
+      employmentType: "full_time" as const,
+      status: "open" as const,
+      description:
+        "Own full-cycle recruiting for technical roles across the company.",
+      requirements:
+        "4+ years technical recruiting. Strong sourcing skills and candidate-experience focus.",
+    },
+    {
+      title: "Account Executive",
+      department: "Sales",
+      location: "New York, NY",
+      employmentType: "full_time" as const,
+      status: "closed" as const,
+      description: "Drive new-logo revenue for our enterprise automation suite.",
+      requirements:
+        "5+ years B2B SaaS sales. Track record closing six-figure deals. Comfortable with technical buyers.",
     },
   ];
 
@@ -162,6 +208,53 @@ async function main() {
       currentCompany: "DataBridge",
       location: "Boston, MA",
     },
+    {
+      firstName: "Priya",
+      lastName: "Sharma",
+      email: "priya.sharma@example.com",
+      phone: "+1 408 555 0110",
+      currentTitle: "Frontend Engineer",
+      currentCompany: "Lumen Apps",
+      location: "Austin, TX",
+      linkedinUrl: "https://linkedin.com/in/priyasharma",
+    },
+    {
+      firstName: "Marcus",
+      lastName: "Johnson",
+      email: "marcus.johnson@example.com",
+      phone: "+1 917 555 0188",
+      currentTitle: "Enterprise Account Executive",
+      currentCompany: "Vertex Cloud",
+      location: "New York, NY",
+      linkedinUrl: "https://linkedin.com/in/marcusjohnson",
+    },
+    {
+      firstName: "Elena",
+      lastName: "Rossi",
+      email: "elena.rossi@example.com",
+      phone: "+1 305 555 0173",
+      currentTitle: "Technical Recruiter",
+      currentCompany: "TalentBridge",
+      location: "Remote",
+    },
+    {
+      firstName: "Kenji",
+      lastName: "Tanaka",
+      email: "kenji.tanaka@example.com",
+      phone: "+1 650 555 0156",
+      currentTitle: "Machine Learning Engineer",
+      currentCompany: "Visionary AI",
+      location: "San Jose, CA",
+      linkedinUrl: "https://linkedin.com/in/kenjitanaka",
+    },
+    {
+      firstName: "Grace",
+      lastName: "Adebayo",
+      email: "grace.adebayo@example.com",
+      currentTitle: "Product Designer",
+      currentCompany: "Canvas Studio",
+      location: "Remote",
+    },
   ];
 
   const candidates = await db
@@ -169,11 +262,19 @@ async function main() {
     .values(candidatesSeed.map((c) => ({ ...c, companyId: company.id })))
     .returning();
 
-  // Give a couple of candidates a resume on file.
+  // Give several candidates resumes on file; Maya has two versions on record.
   await db.insert(resumesTable).values([
     {
       candidateId: candidates[0].id,
-      fileName: "maya_patel_resume.pdf",
+      fileName: "maya_patel_resume_v1.pdf",
+      version: 1,
+      content:
+        "Staff Software Engineer with 7 years building distributed backend systems in TypeScript and Go at Nimbus Labs.",
+    },
+    {
+      candidateId: candidates[0].id,
+      fileName: "maya_patel_resume_v2.pdf",
+      version: 2,
       content:
         "Staff Software Engineer with 8 years building distributed backend systems in TypeScript and Go. Led migration to event-driven architecture at Nimbus Labs. Expert in PostgreSQL, Kafka, and AWS.",
     },
@@ -183,12 +284,34 @@ async function main() {
       content:
         "Backend engineer, 4 years Node.js and PostgreSQL. Built REST and gRPC services at Orbit Systems. Interested in robotics and real-time systems.",
     },
+    {
+      candidateId: candidates[2].id,
+      fileName: "sarah_kim_portfolio.pdf",
+      content:
+        "Senior Product Designer with 6 years designing data-dense operator tools. Led design system work at Bright UX.",
+    },
+    {
+      candidateId: candidates[6].id,
+      fileName: "priya_sharma_resume.pdf",
+      content:
+        "Frontend Engineer, 3 years React/TypeScript. Built real-time dashboards and charting at Lumen Apps.",
+    },
+    {
+      candidateId: candidates[9].id,
+      fileName: "kenji_tanaka_resume.pdf",
+      content:
+        "ML Engineer with perception and computer-vision experience at Visionary AI. Python, PyTorch, and data pipelines.",
+    },
   ]);
 
   let totalApplications = 0;
   let totalInterviews = 0;
   let totalFeedback = 0;
 
+  const sources = ["linkedin", "referral", "portal", "agency", "other"] as const;
+  const interviewTypes = ["phone", "video", "onsite", "technical"] as const;
+
+  let jobIndex = 0;
   for (const jobSeed of jobsSeed) {
     const [job] = await db
       .insert(jobsTable)
@@ -216,36 +339,38 @@ async function main() {
       actorName,
     });
 
-    // Pick candidates relevant to the role.
-    let pool_: typeof candidates;
-    if (jobSeed.department === "Design") {
-      pool_ = candidates.filter((c) =>
-        ["Sarah", "Tom"].includes(c.firstName),
-      );
-    } else if (jobSeed.title.includes("DevOps")) {
-      pool_ = candidates.filter((c) =>
-        ["Aisha", "Liam"].includes(c.firstName),
-      );
-    } else {
-      pool_ = candidates.filter((c) =>
-        ["Maya", "Diego"].includes(c.firstName),
-      );
+    // Draft roles have no candidates in the pipeline yet.
+    if (jobSeed.status === "draft") {
+      jobIndex++;
+      continue;
     }
 
-    const stageCycle = [stages[0], stages[1], stages[2], stages[3]];
+    // Rotate through the candidate pool so every job gets a varied slate.
+    const poolSize = 4 + (jobIndex % 2); // 4 or 5 candidates per job
+    const pool_ = Array.from(
+      { length: poolSize },
+      (_, k) => candidates[(jobIndex * 2 + k) % candidates.length],
+    );
+
     let i = 0;
     for (const cand of pool_) {
-      const stage = stageCycle[i % stageCycle.length];
+      const stage = stages[i % stages.length];
+      const isFinalStage = stage.isFinal;
+      const status = isFinalStage
+        ? i % 2 === 0
+          ? "hired"
+          : "rejected"
+        : "active";
       const [application] = await db
         .insert(applicationsTable)
         .values({
           jobId: job.id,
           candidateId: cand.id,
           stageId: stage.id,
-          source: i % 2 === 0 ? "linkedin" : "referral",
-          status: "active",
-          rating: 3 + (i % 3),
-          aiScore: 70 + ((i * 7) % 25),
+          source: sources[(jobIndex + i) % sources.length],
+          status,
+          rating: 2 + ((i + jobIndex) % 4),
+          aiScore: 62 + ((i * 9 + jobIndex * 5) % 35),
           aiSummary: `${cand.firstName} brings relevant experience for the ${job.title} role. Strong technical background; recommend advancing through the pipeline.`,
         })
         .returning();
@@ -267,30 +392,37 @@ async function main() {
 
       // Candidates further along get an interview + feedback.
       if (i >= 1) {
+        const upcoming = i % 2 === 0;
         await db.insert(interviewsTable).values({
           applicationId: application.id,
-          scheduledAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
-          type: "video",
-          status: "scheduled",
+          scheduledAt: new Date(
+            Date.now() + (upcoming ? 3 : -4) * 24 * 60 * 60 * 1000,
+          ),
+          type: interviewTypes[(i + jobIndex) % interviewTypes.length],
+          status: upcoming ? "scheduled" : "completed",
           interviewerName: actorName,
           location: "Google Meet",
           notes: "Focus on system design and past project ownership.",
         });
         totalInterviews++;
 
-        await db.insert(feedbackTable).values({
-          applicationId: application.id,
-          authorId: user.id,
-          rating: 4,
-          recommendation: "hire",
-          comment:
-            "Communicated clearly and demonstrated strong fundamentals. Would be a good addition to the team.",
-        });
-        totalFeedback++;
+        if (!upcoming) {
+          await db.insert(feedbackTable).values({
+            applicationId: application.id,
+            authorId: user.id,
+            rating: 3 + (i % 3),
+            recommendation:
+              i % 3 === 0 ? "hire" : i % 3 === 1 ? "maybe" : "no_hire",
+            comment:
+              "Communicated clearly and demonstrated strong fundamentals. Would be a good addition to the team.",
+          });
+          totalFeedback++;
+        }
       }
 
       i++;
     }
+    jobIndex++;
   }
 
   console.log("Demo data seeded:");

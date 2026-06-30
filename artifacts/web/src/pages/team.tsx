@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useListMembers, useAddMember, getListMembersQueryKey } from "@workspace/api-client-react";
 import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Mail, Shield, UserPlus } from "lucide-react";
+import { Mail, Shield, UserPlus, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Team() {
@@ -14,6 +15,8 @@ export default function Team() {
   const [isAdding, setIsAdding] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [newRole, setNewRole] = useState("recruiter");
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
 
   const { data: members, isLoading } = useListMembers(
     companyId ?? 0,
@@ -21,6 +24,22 @@ export default function Team() {
   );
 
   const addMember = useAddMember();
+
+  const filtered = useMemo(() => {
+    if (!members) return [];
+    const q = search.trim().toLowerCase();
+    return members.filter((m) => {
+      if (roleFilter !== "all" && m.role !== roleFilter) return false;
+      if (q) {
+        const haystack = [m.firstName, m.lastName, m.email]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [members, search, roleFilter]);
 
   const handleAddMember = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,13 +118,35 @@ export default function Team() {
         </Card>
       )}
 
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name or email..."
+            className="pl-9"
+          />
+        </div>
+        <select
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          className="p-2 border rounded-md bg-background text-sm w-full sm:w-44"
+        >
+          <option value="all">All roles</option>
+          <option value="admin">Admin</option>
+          <option value="recruiter">Recruiter</option>
+          <option value="interviewer">Interviewer</option>
+        </select>
+      </div>
+
       {isLoading ? (
         <div className="space-y-4">
           {[1,2,3].map(i => <div key={i} className="h-20 bg-muted animate-pulse rounded-lg"></div>)}
         </div>
-      ) : members?.length ? (
+      ) : filtered.length ? (
         <div className="grid gap-4">
-          {members.map(member => (
+          {filtered.map(member => (
             <Card key={member.id}>
               <CardContent className="p-4 flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -140,7 +181,9 @@ export default function Team() {
           ))}
         </div>
       ) : (
-        <div className="text-center py-12 text-muted-foreground">No team members found.</div>
+        <div className="text-center py-12 text-muted-foreground">
+          {members?.length ? "No members match your search." : "No team members found."}
+        </div>
       )}
     </div>
   );

@@ -44,8 +44,9 @@ Run/restart apps via Replit workflows (`artifacts/api-server: API Server`, `arti
 ## Product
 
 - Company workspaces with roles: admin, recruiter, interviewer
-- Job posts with custom pipeline stages; Kanban candidate board (drag-and-drop)
-- Candidates with resume history and profiles; multi-source applications
+- Job posts with custom pipeline stages and quick status changes; searchable/filterable lists (jobs by status + department, team by role)
+- Kanban candidate board (drag-and-drop) with optional swimlanes (group by source/status)
+- Candidates with versioned resume/document history and editable profiles; multi-source applications
 - AI candidate analysis scoring a candidate against job requirements
 - Notes, interviews, and role-based feedback per application
 - Manual emails plus auto status-change emails on stage moves

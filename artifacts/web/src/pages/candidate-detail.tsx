@@ -1,28 +1,149 @@
-import React from "react";
+import React, { useState } from "react";
 import { useParams } from "wouter";
-import { useGetCandidate, getGetCandidateQueryKey } from "@workspace/api-client-react";
+import {
+  useGetCandidate,
+  getGetCandidateQueryKey,
+  useUpdateCandidate,
+  useCreateResume,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download } from "lucide-react";
+import {
+  MapPin,
+  Mail,
+  Phone,
+  Linkedin,
+  Calendar,
+  Download,
+} from "lucide-react";
 import { format } from "date-fns";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 
 export default function CandidateDetail() {
   const { id: idStr } = useParams();
   const id = parseInt(idStr!, 10);
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
-  const { data: candidate, isLoading } = useGetCandidate(
-    id,
-    { query: { enabled: !!id, queryKey: getGetCandidateQueryKey(id) } }
-  );
+  const { data: candidate, isLoading } = useGetCandidate(id, {
+    query: { enabled: !!id, queryKey: getGetCandidateQueryKey(id) },
+  });
+
+  const updateCandidate = useUpdateCandidate();
+  const createResume = useCreateResume();
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    currentTitle: "",
+    currentCompany: "",
+    location: "",
+    linkedinUrl: "",
+  });
+  const [resumeForm, setResumeForm] = useState({
+    fileName: "",
+    fileUrl: "",
+    content: "",
+  });
+
+  const openEdit = () => {
+    if (!candidate) return;
+    setEditForm({
+      firstName: candidate.firstName,
+      lastName: candidate.lastName,
+      email: candidate.email ?? "",
+      phone: candidate.phone ?? "",
+      currentTitle: candidate.currentTitle ?? "",
+      currentCompany: candidate.currentCompany ?? "",
+      location: candidate.location ?? "",
+      linkedinUrl: candidate.linkedinUrl ?? "",
+    });
+    setEditOpen(true);
+  };
+
+  const handleEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editForm.firstName.trim() || !editForm.lastName.trim()) return;
+    updateCandidate.mutate(
+      {
+        candidateId: id,
+        data: {
+          firstName: editForm.firstName.trim(),
+          lastName: editForm.lastName.trim(),
+          email: editForm.email || undefined,
+          phone: editForm.phone || undefined,
+          currentTitle: editForm.currentTitle || undefined,
+          currentCompany: editForm.currentCompany || undefined,
+          location: editForm.location || undefined,
+          linkedinUrl: editForm.linkedinUrl || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getGetCandidateQueryKey(id),
+          });
+          setEditOpen(false);
+          toast({ title: "Profile updated." });
+        },
+        onError: () =>
+          toast({ title: "Failed to update profile.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleUpload = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resumeForm.fileName.trim()) return;
+    createResume.mutate(
+      {
+        candidateId: id,
+        data: {
+          fileName: resumeForm.fileName.trim(),
+          fileUrl: resumeForm.fileUrl || undefined,
+          content: resumeForm.content || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getGetCandidateQueryKey(id),
+          });
+          setResumeForm({ fileName: "", fileUrl: "", content: "" });
+          setUploadOpen(false);
+          toast({ title: "Document added." });
+        },
+        onError: () =>
+          toast({ title: "Failed to add document.", variant: "destructive" }),
+      },
+    );
+  };
 
   if (isLoading) {
-    return <div className="p-8 animate-pulse space-y-8">
-      <div className="h-32 bg-muted rounded-lg"></div>
-      <div className="grid grid-cols-3 gap-8">
-        <div className="col-span-2 h-96 bg-muted rounded-lg"></div>
-        <div className="h-96 bg-muted rounded-lg"></div>
+    return (
+      <div className="p-8 animate-pulse space-y-8">
+        <div className="h-32 bg-muted rounded-lg"></div>
+        <div className="grid grid-cols-3 gap-8">
+          <div className="col-span-2 h-96 bg-muted rounded-lg"></div>
+          <div className="h-96 bg-muted rounded-lg"></div>
+        </div>
       </div>
-    </div>;
+    );
   }
 
   if (!candidate) return <div className="p-8">Candidate not found</div>;
@@ -34,32 +155,54 @@ export default function CandidateDetail() {
           <Avatar className="w-20 h-20 border-4 border-background shadow-sm">
             <AvatarImage src={candidate.avatarUrl || undefined} />
             <AvatarFallback className="text-2xl bg-primary/10 text-primary">
-              {candidate.firstName[0]}{candidate.lastName[0]}
+              {candidate.firstName[0]}
+              {candidate.lastName[0]}
             </AvatarFallback>
           </Avatar>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">{candidate.firstName} {candidate.lastName}</h1>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {candidate.firstName} {candidate.lastName}
+            </h1>
             <div className="text-lg text-muted-foreground mt-1">
-              {candidate.currentTitle || "No title"} {candidate.currentCompany ? `at ${candidate.currentCompany}` : ""}
+              {candidate.currentTitle || "No title"}{" "}
+              {candidate.currentCompany ? `at ${candidate.currentCompany}` : ""}
             </div>
-            
+
             <div className="flex flex-wrap gap-4 mt-4 text-sm text-muted-foreground">
               {candidate.email && (
-                <div className="flex items-center gap-1.5"><Mail className="w-4 h-4" /> {candidate.email}</div>
+                <div className="flex items-center gap-1.5">
+                  <Mail className="w-4 h-4" /> {candidate.email}
+                </div>
               )}
               {candidate.phone && (
-                <div className="flex items-center gap-1.5"><Phone className="w-4 h-4" /> {candidate.phone}</div>
+                <div className="flex items-center gap-1.5">
+                  <Phone className="w-4 h-4" /> {candidate.phone}
+                </div>
               )}
               {candidate.location && (
-                <div className="flex items-center gap-1.5"><MapPin className="w-4 h-4" /> {candidate.location}</div>
+                <div className="flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4" /> {candidate.location}
+                </div>
               )}
               {candidate.linkedinUrl && (
-                <a href={candidate.linkedinUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-blue-600 hover:underline"><Linkedin className="w-4 h-4" /> LinkedIn</a>
+                <a
+                  href={candidate.linkedinUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1.5 text-blue-600 hover:underline"
+                >
+                  <Linkedin className="w-4 h-4" /> LinkedIn
+                </a>
               )}
             </div>
           </div>
         </div>
-        <button className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted">Edit Profile</button>
+        <button
+          onClick={openEdit}
+          className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+        >
+          Edit Profile
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -71,32 +214,55 @@ export default function CandidateDetail() {
             <CardContent>
               {candidate.applications?.length ? (
                 <div className="space-y-4">
-                  {candidate.applications.map(app => (
-                    <div key={app.id} className="p-4 border rounded-lg hover:border-primary/50 transition-colors">
+                  {candidate.applications.map((app) => (
+                    <div
+                      key={app.id}
+                      className="p-4 border rounded-lg hover:border-primary/50 transition-colors"
+                    >
                       <div className="flex justify-between items-start mb-2">
                         <div>
-                          <a href={`/applications/${app.id}`} className="font-semibold text-lg hover:text-primary">{app.jobTitle || `Job #${app.jobId}`}</a>
-                          <div className="text-sm text-muted-foreground">Applied {format(new Date(app.appliedAt), "MMM d, yyyy")} via {app.source}</div>
+                          <a
+                            href={`/applications/${app.id}`}
+                            className="font-semibold text-lg hover:text-primary"
+                          >
+                            {app.jobTitle || `Job #${app.jobId}`}
+                          </a>
+                          <div className="text-sm text-muted-foreground">
+                            Applied{" "}
+                            {format(new Date(app.appliedAt), "MMM d, yyyy")} via{" "}
+                            {app.source}
+                          </div>
                         </div>
-                        <div className={`px-2.5 py-0.5 rounded text-xs font-medium capitalize border
-                          ${app.status === 'active' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400' : 
-                            app.status === 'hired' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:border-green-800 dark:text-green-400' : 
-                            app.status === 'rejected' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:border-red-800 dark:text-red-400' : 
-                            'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300'}
-                        `}>
+                        <div
+                          className={`px-2.5 py-0.5 rounded text-xs font-medium capitalize border
+                          ${
+                            app.status === "active"
+                              ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400"
+                              : app.status === "hired"
+                                ? "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:border-green-800 dark:text-green-400"
+                                : app.status === "rejected"
+                                  ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:border-red-800 dark:text-red-400"
+                                  : "bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300"
+                          }
+                        `}
+                        >
                           {app.status}
                         </div>
                       </div>
                       {app.aiScore !== null && app.aiScore !== undefined && (
                         <div className="mt-3 flex items-center gap-2">
-                          <div className="text-xs font-medium bg-primary/10 text-primary px-2 py-1 rounded">AI Match Score: {app.aiScore}/100</div>
+                          <div className="text-xs font-medium bg-primary/10 text-primary px-2 py-1 rounded">
+                            AI Match Score: {app.aiScore}/100
+                          </div>
                         </div>
                       )}
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8 text-muted-foreground">No applications found.</div>
+                <div className="text-center py-8 text-muted-foreground">
+                  No applications found.
+                </div>
               )}
             </CardContent>
           </Card>
@@ -105,25 +271,46 @@ export default function CandidateDetail() {
         <div className="space-y-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle>Resumes</CardTitle>
-              <button className="text-xs font-medium text-primary hover:underline">Upload</button>
+              <CardTitle>Documents</CardTitle>
+              <button
+                onClick={() => setUploadOpen(true)}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Add
+              </button>
             </CardHeader>
             <CardContent>
               {candidate.resumes?.length ? (
                 <div className="space-y-3">
-                  {candidate.resumes.map(resume => (
-                    <div key={resume.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+                  {candidate.resumes.map((resume) => (
+                    <div
+                      key={resume.id}
+                      className="flex items-center justify-between p-3 border rounded-lg bg-muted/20"
+                    >
                       <div className="flex items-center gap-3 overflow-hidden">
                         <div className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
                           <FileText className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-medium truncate" title={resume.fileName}>{resume.fileName}</div>
-                          <div className="text-xs text-muted-foreground">v{resume.version} • {format(new Date(resume.createdAt), "MMM d")}</div>
+                          <div
+                            className="text-sm font-medium truncate"
+                            title={resume.fileName}
+                          >
+                            {resume.fileName}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            v{resume.version} •{" "}
+                            {format(new Date(resume.createdAt), "MMM d")}
+                          </div>
                         </div>
                       </div>
                       {resume.fileUrl && (
-                        <a href={resume.fileUrl} target="_blank" rel="noreferrer" className="p-2 text-muted-foreground hover:text-foreground">
+                        <a
+                          href={resume.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-2 text-muted-foreground hover:text-foreground"
+                        >
                           <Download className="w-4 h-4" />
                         </a>
                       )}
@@ -131,7 +318,9 @@ export default function CandidateDetail() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-6 text-muted-foreground text-sm">No resumes uploaded.</div>
+                <div className="text-center py-6 text-muted-foreground text-sm">
+                  No documents yet.
+                </div>
               )}
             </CardContent>
           </Card>
@@ -142,17 +331,208 @@ export default function CandidateDetail() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <div className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">Candidate ID</div>
+                <div className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">
+                  Candidate ID
+                </div>
                 <div className="text-sm font-mono">{candidate.id}</div>
               </div>
               <div>
-                <div className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">Added</div>
-                <div className="text-sm flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> {format(new Date(candidate.createdAt), "MMM d, yyyy")}</div>
+                <div className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wider">
+                  Added
+                </div>
+                <div className="text-sm flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5" />{" "}
+                  {format(new Date(candidate.createdAt), "MMM d, yyyy")}
+                </div>
               </div>
             </CardContent>
           </Card>
         </div>
       </div>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Profile</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEdit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-firstName">First Name</Label>
+                <Input
+                  id="edit-firstName"
+                  value={editForm.firstName}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, firstName: e.target.value })
+                  }
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-lastName">Last Name</Label>
+                <Input
+                  id="edit-lastName"
+                  value={editForm.lastName}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, lastName: e.target.value })
+                  }
+                  required
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-email">Email</Label>
+                <Input
+                  id="edit-email"
+                  type="email"
+                  value={editForm.email}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, email: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-phone">Phone</Label>
+                <Input
+                  id="edit-phone"
+                  value={editForm.phone}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, phone: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-title">Current Title</Label>
+                <Input
+                  id="edit-title"
+                  value={editForm.currentTitle}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, currentTitle: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-company">Current Company</Label>
+                <Input
+                  id="edit-company"
+                  value={editForm.currentCompany}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, currentCompany: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-location">Location</Label>
+                <Input
+                  id="edit-location"
+                  value={editForm.location}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, location: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-linkedin">LinkedIn URL</Label>
+                <Input
+                  id="edit-linkedin"
+                  value={editForm.linkedinUrl}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, linkedinUrl: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updateCandidate.isPending}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                {updateCandidate.isPending ? "Saving..." : "Save Changes"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add Document</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleUpload} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="resume-fileName">File Name</Label>
+              <Input
+                id="resume-fileName"
+                value={resumeForm.fileName}
+                onChange={(e) =>
+                  setResumeForm({ ...resumeForm, fileName: e.target.value })
+                }
+                placeholder="jane_doe_resume.pdf"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="resume-url">File URL (optional)</Label>
+              <Input
+                id="resume-url"
+                value={resumeForm.fileUrl}
+                onChange={(e) =>
+                  setResumeForm({ ...resumeForm, fileUrl: e.target.value })
+                }
+                placeholder="https://..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="resume-content">
+                Text Content (optional, used for AI analysis)
+              </Label>
+              <Textarea
+                id="resume-content"
+                value={resumeForm.content}
+                onChange={(e) =>
+                  setResumeForm({ ...resumeForm, content: e.target.value })
+                }
+                rows={5}
+                placeholder="Paste the resume text here"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              A new version is created automatically each time you add a document
+              for this candidate.
+            </p>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setUploadOpen(false)}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={createResume.isPending}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                {createResume.isPending ? "Adding..." : "Add Document"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -177,5 +557,5 @@ function FileText(props: any) {
       <line x1="16" x2="8" y1="17" y2="17" />
       <line x1="10" x2="8" y1="9" y2="9" />
     </svg>
-  )
+  );
 }

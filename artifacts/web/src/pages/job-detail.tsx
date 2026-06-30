@@ -14,7 +14,7 @@ import {
   getListCandidatesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { KanbanBoard } from "@/components/kanban-board";
+import { KanbanBoard, type GroupByField } from "@/components/kanban-board";
 import { MapPin, Briefcase, Plus } from "lucide-react";
 import {
   Dialog,
@@ -77,6 +77,31 @@ export default function JobDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState("");
   const [source, setSource] = useState("portal");
+  const [groupBy, setGroupBy] = useState<GroupByField>(() => {
+    const stored = localStorage.getItem(`talentflow_board_groupby_${jobId}`);
+    return (stored as GroupByField) || "none";
+  });
+
+  const handleGroupByChange = (value: string) => {
+    const next = value as GroupByField;
+    setGroupBy(next);
+    localStorage.setItem(`talentflow_board_groupby_${jobId}`, next);
+  };
+
+  const handleStatusChange = (status: string) => {
+    if (!job || job.status === status) return;
+    updateJob.mutate(
+      { jobId, data: { status } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(jobId) });
+          toast({ title: `Job marked ${status}.` });
+        },
+        onError: () =>
+          toast({ title: "Failed to update status.", variant: "destructive" }),
+      },
+    );
+  };
   const [editForm, setEditForm] = useState({
     title: "",
     department: "",
@@ -219,20 +244,52 @@ export default function JobDetail() {
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={openEdit}
-            className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
-          >
-            Edit Job
-          </button>
-          <button
-            onClick={() => setAddOpen(true)}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" /> Add Candidate
-          </button>
+        <div className="flex flex-col items-end gap-3">
+          <div className="flex gap-2">
+            <button
+              onClick={openEdit}
+              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+            >
+              Edit Job
+            </button>
+            <button
+              onClick={() => setAddOpen(true)}
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" /> Add Candidate
+            </button>
+          </div>
+          <div className="flex items-center gap-1 rounded-md border p-0.5">
+            {(["open", "draft", "closed"] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => handleStatusChange(s)}
+                disabled={updateJob.isPending}
+                className={`px-3 py-1 rounded text-xs font-medium capitalize transition-colors disabled:opacity-50 ${
+                  job.status === s
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
         </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-2 mb-4 flex-shrink-0">
+        <span className="text-sm text-muted-foreground">Group by</span>
+        <Select value={groupBy} onValueChange={handleGroupByChange}>
+          <SelectTrigger className="w-40 h-9">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">No grouping</SelectItem>
+            <SelectItem value="source">Source</SelectItem>
+            <SelectItem value="status">Status</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="flex-1 min-h-0 overflow-hidden">
@@ -245,6 +302,7 @@ export default function JobDetail() {
             stages={stages}
             applications={applications}
             onMoveApplication={handleMoveApplication}
+            groupBy={groupBy}
           />
         )}
       </div>

@@ -303,6 +303,11 @@ export interface Stage {
      * @nullable
      */
   isFinal?: boolean | null;
+  /**
+     * Whether moving a candidate into this stage emails them
+     * @nullable
+     */
+  notifyOnMove?: boolean | null;
 }
 
 export interface StageInput {
@@ -311,6 +316,7 @@ export interface StageInput {
   color?: string;
   position?: number;
   isFinal?: boolean;
+  notifyOnMove?: boolean;
 }
 
 export interface StageUpdate {
@@ -319,6 +325,7 @@ export interface StageUpdate {
   color?: string;
   position?: number;
   isFinal?: boolean;
+  notifyOnMove?: boolean;
 }
 
 export interface Candidate {

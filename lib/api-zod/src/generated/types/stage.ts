@@ -18,4 +18,9 @@ export interface Stage {
      * @nullable
      */
   isFinal?: boolean | null;
+  /**
+     * Whether moving a candidate into this stage emails them
+     * @nullable
+     */
+  notifyOnMove?: boolean | null;
 }

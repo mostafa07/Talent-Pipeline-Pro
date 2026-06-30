@@ -421,7 +421,8 @@ export const ListStagesResponseItem = zod.object({
   "name": zod.string(),
   "position": zod.number(),
   "color": zod.string().nullish(),
-  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected')
+  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected'),
+  "notifyOnMove": zod.boolean().nullish().describe('Whether moving a candidate into this stage emails them')
 })
 export const ListStagesResponse = zod.array(ListStagesResponseItem)
 
@@ -437,7 +438,8 @@ export const CreateStageBody = zod.object({
   "name": zod.string().min(1),
   "color": zod.string().optional(),
   "position": zod.number().optional(),
-  "isFinal": zod.boolean().optional()
+  "isFinal": zod.boolean().optional(),
+  "notifyOnMove": zod.boolean().optional()
 })
 
 export const CreateStageResponse = zod.object({
@@ -446,7 +448,8 @@ export const CreateStageResponse = zod.object({
   "name": zod.string(),
   "position": zod.number(),
   "color": zod.string().nullish(),
-  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected')
+  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected'),
+  "notifyOnMove": zod.boolean().nullish().describe('Whether moving a candidate into this stage emails them')
 })
 
 
@@ -461,7 +464,8 @@ export const UpdateStageBody = zod.object({
   "name": zod.string().min(1).optional(),
   "color": zod.string().optional(),
   "position": zod.number().optional(),
-  "isFinal": zod.boolean().optional()
+  "isFinal": zod.boolean().optional(),
+  "notifyOnMove": zod.boolean().optional()
 })
 
 export const UpdateStageResponse = zod.object({
@@ -470,7 +474,8 @@ export const UpdateStageResponse = zod.object({
   "name": zod.string(),
   "position": zod.number(),
   "color": zod.string().nullish(),
-  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected')
+  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected'),
+  "notifyOnMove": zod.boolean().nullish().describe('Whether moving a candidate into this stage emails them')
 })
 
 
@@ -902,7 +907,8 @@ export const GetApplicationResponse = zod.object({
   "name": zod.string(),
   "position": zod.number(),
   "color": zod.string().nullish(),
-  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected')
+  "isFinal": zod.boolean().nullish().describe('Marks terminal stages like Hired or Rejected'),
+  "notifyOnMove": zod.boolean().nullish().describe('Whether moving a candidate into this stage emails them')
 }).nullish()
 })
 

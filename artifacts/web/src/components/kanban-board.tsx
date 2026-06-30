@@ -42,13 +42,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocation } from "wouter";
 
 export type GroupByField = "none" | "source" | "status";
 
-export type StageEdit = { name?: string; color?: string };
+export type StageEdit = {
+  name?: string;
+  color?: string;
+  notifyOnMove?: boolean;
+};
 
 type KanbanBoardProps = {
   stages: Stage[];
@@ -169,13 +174,17 @@ function StageEditor({
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [name, setName] = React.useState(stage.name);
   const [color, setColor] = React.useState(stage.color || "#6366f1");
+  const [notifyOnMove, setNotifyOnMove] = React.useState(
+    stage.notifyOnMove ?? true,
+  );
 
   React.useEffect(() => {
     if (open) {
       setName(stage.name);
       setColor(stage.color || "#6366f1");
+      setNotifyOnMove(stage.notifyOnMove ?? true);
     }
-  }, [open, stage.name, stage.color]);
+  }, [open, stage.name, stage.color, stage.notifyOnMove]);
 
   const save = () => {
     const trimmed = name.trim();
@@ -183,7 +192,14 @@ function StageEditor({
     const data: StageEdit = {};
     if (trimmed !== stage.name) data.name = trimmed;
     if (color !== (stage.color || "#6366f1")) data.color = color;
-    if (data.name !== undefined || data.color !== undefined) {
+    if (notifyOnMove !== (stage.notifyOnMove ?? true)) {
+      data.notifyOnMove = notifyOnMove;
+    }
+    if (
+      data.name !== undefined ||
+      data.color !== undefined ||
+      data.notifyOnMove !== undefined
+    ) {
       onUpdateStage(stage.id, data);
     }
     setOpen(false);
@@ -245,6 +261,21 @@ function StageEditor({
                   />
                 </label>
               </div>
+            </div>
+            <div className="flex items-start justify-between gap-3 pt-1">
+              <div className="space-y-0.5">
+                <Label htmlFor={`stage-notify-${stage.id}`}>
+                  Notify candidate on move
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Email candidates when moved into this stage
+                </p>
+              </div>
+              <Switch
+                id={`stage-notify-${stage.id}`}
+                checked={notifyOnMove}
+                onCheckedChange={setNotifyOnMove}
+              />
             </div>
             <div className="flex items-center justify-between pt-1">
               {canDelete && onDeleteStage ? (

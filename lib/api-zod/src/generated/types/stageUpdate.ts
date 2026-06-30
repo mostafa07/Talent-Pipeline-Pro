@@ -12,4 +12,5 @@ export interface StageUpdate {
   color?: string;
   position?: number;
   isFinal?: boolean;
+  notifyOnMove?: boolean;
 }

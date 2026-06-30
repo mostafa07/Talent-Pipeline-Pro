@@ -202,7 +202,7 @@ export default function JobDetail() {
 
   const handleUpdateStage = (
     stageId: number,
-    data: { name?: string; color?: string },
+    data: { name?: string; color?: string; notifyOnMove?: boolean },
   ) => {
     queryClient.setQueryData(
       getListStagesQueryKey(jobId),

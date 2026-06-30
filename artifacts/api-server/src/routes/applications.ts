@@ -352,7 +352,7 @@ router.patch("/applications/:applicationId", async (req, res) => {
         message: `${candidate.firstName} ${candidate.lastName} moved to ${stage.name}`,
         actorId: member.userId,
       });
-      if (candidate.email) {
+      if (candidate.email && stage.notifyOnMove === 1) {
         const subject = `Update on your application for ${job.title}`;
         const emailBody = `Hello ${candidate.firstName},\n\nYour application for ${job.title} has progressed to the "${stage.name}" stage. We will be in touch with next steps.\n\nBest regards,\nThe Hiring Team`;
         const delivery = await sendCandidateEmail({

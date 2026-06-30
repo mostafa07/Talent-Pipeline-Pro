@@ -53,12 +53,12 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 const DEFAULT_STAGES = [
-  { name: "Applied", color: "#64748b", isFinal: 0 },
-  { name: "Screening", color: "#6366f1", isFinal: 0 },
-  { name: "Interview", color: "#8b5cf6", isFinal: 0 },
-  { name: "Offer", color: "#f59e0b", isFinal: 0 },
-  { name: "Hired", color: "#10b981", isFinal: 1 },
-  { name: "Rejected", color: "#ef4444", isFinal: 1 },
+  { name: "Applied", color: "#64748b", isFinal: 0, notifyOnMove: 1 },
+  { name: "Screening", color: "#6366f1", isFinal: 0, notifyOnMove: 1 },
+  { name: "Interview", color: "#8b5cf6", isFinal: 0, notifyOnMove: 1 },
+  { name: "Offer", color: "#f59e0b", isFinal: 0, notifyOnMove: 1 },
+  { name: "Hired", color: "#10b981", isFinal: 1, notifyOnMove: 1 },
+  { name: "Rejected", color: "#ef4444", isFinal: 1, notifyOnMove: 1 },
 ];
 
 function serializeJob(job: typeof jobsTable.$inferSelect, candidateCount = 0) {
@@ -143,6 +143,7 @@ router.post("/jobs", async (req, res) => {
       position: idx,
       color: s.color,
       isFinal: s.isFinal,
+      notifyOnMove: s.notifyOnMove,
     })),
   );
 
@@ -312,6 +313,7 @@ function serializeStage(stage: typeof stagesTable.$inferSelect) {
     position: stage.position,
     color: stage.color,
     isFinal: stage.isFinal === 1,
+    notifyOnMove: stage.notifyOnMove === 1,
   };
 }
 
@@ -363,6 +365,7 @@ router.post("/jobs/:jobId/stages", async (req, res) => {
           position,
           color: body.color ?? "#6366f1",
           isFinal: body.isFinal ? 1 : 0,
+          notifyOnMove: body.notifyOnMove === false ? 0 : 1,
         })
         .returning();
 
@@ -408,6 +411,9 @@ router.patch("/stages/:stageId", async (req, res) => {
         ...(body.color !== undefined ? { color: body.color } : {}),
         ...(body.position !== undefined ? { position: body.position } : {}),
         ...(body.isFinal !== undefined ? { isFinal: body.isFinal ? 1 : 0 } : {}),
+        ...(body.notifyOnMove !== undefined
+          ? { notifyOnMove: body.notifyOnMove ? 1 : 0 }
+          : {}),
       })
       .where(eq(stagesTable.id, stageId))
       .returning();

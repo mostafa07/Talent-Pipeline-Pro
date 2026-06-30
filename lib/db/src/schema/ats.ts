@@ -146,6 +146,7 @@ export const stagesTable = pgTable(
     position: integer("position").notNull().default(0),
     color: varchar("color").notNull().default("#6366f1"),
     isFinal: integer("is_final").notNull().default(0),
+    notifyOnMove: integer("notify_on_move").notNull().default(1),
   },
   (table) => [
     uniqueIndex("stages_job_id_position_unique").on(

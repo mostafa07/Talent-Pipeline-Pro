@@ -1,57 +1,179 @@
-import React from "react";
+import React, { useState } from "react";
 import { useParams } from "wouter";
-import { 
-  useGetJob, 
+import {
+  useGetJob,
   getGetJobQueryKey,
   useListStages,
   getListStagesQueryKey,
   useListJobApplications,
   getListJobApplicationsQueryKey,
-  useUpdateApplication
+  useUpdateApplication,
+  useUpdateJob,
+  useCreateApplication,
+  useListCandidates,
+  getListCandidatesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { KanbanBoard } from "@/components/kanban-board";
-import { MapPin, Briefcase } from "lucide-react";
-import { format } from "date-fns";
+import { MapPin, Briefcase, Plus } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 export default function JobDetail() {
   const { jobId: jobIdStr } = useParams();
   const jobId = parseInt(jobIdStr!, 10);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
-  const { data: job, isLoading: isJobLoading } = useGetJob(
-    jobId,
-    { query: { enabled: !!jobId, queryKey: getGetJobQueryKey(jobId) } }
-  );
+  const { data: job, isLoading: isJobLoading } = useGetJob(jobId, {
+    query: { enabled: !!jobId, queryKey: getGetJobQueryKey(jobId) },
+  });
 
   const { data: stages = [], isLoading: isStagesLoading } = useListStages(
     jobId,
-    { query: { enabled: !!jobId, queryKey: getListStagesQueryKey(jobId) } }
+    { query: { enabled: !!jobId, queryKey: getListStagesQueryKey(jobId) } },
   );
 
-  const { data: applications = [], isLoading: isAppsLoading } = useListJobApplications(
-    jobId,
-    { query: { enabled: !!jobId, queryKey: getListJobApplicationsQueryKey(jobId) } }
+  const { data: applications = [], isLoading: isAppsLoading } =
+    useListJobApplications(jobId, {
+      query: {
+        enabled: !!jobId,
+        queryKey: getListJobApplicationsQueryKey(jobId),
+      },
+    });
+
+  const companyId = job?.companyId;
+  const { data: candidates = [] } = useListCandidates(
+    { companyId: companyId! },
+    {
+      query: {
+        enabled: !!companyId,
+        queryKey: getListCandidatesQueryKey({ companyId: companyId! }),
+      },
+    },
   );
 
   const updateApplication = useUpdateApplication();
+  const updateJob = useUpdateJob();
+  const createApplication = useCreateApplication();
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [selectedCandidate, setSelectedCandidate] = useState("");
+  const [source, setSource] = useState("portal");
+  const [editForm, setEditForm] = useState({
+    title: "",
+    department: "",
+    location: "",
+    status: "open",
+  });
+
+  const existingCandidateIds = new Set(applications.map((a) => a.candidateId));
+  const availableCandidates = candidates.filter(
+    (c) => !existingCandidateIds.has(c.id),
+  );
 
   const handleMoveApplication = (applicationId: number, stageId: number) => {
-    // Optimistic update
-    queryClient.setQueryData(getListJobApplicationsQueryKey(jobId), (old: any) => {
-      if (!old) return old;
-      return old.map((app: any) => app.id === applicationId ? { ...app, stageId } : app);
-    });
+    queryClient.setQueryData(
+      getListJobApplicationsQueryKey(jobId),
+      (old: any) => {
+        if (!old) return old;
+        return old.map((app: any) =>
+          app.id === applicationId ? { ...app, stageId } : app,
+        );
+      },
+    );
 
-    updateApplication.mutate({
-      applicationId,
-      data: { stageId }
-    }, {
-      onError: () => {
-        // Revert on error
-        queryClient.invalidateQueries({ queryKey: getListJobApplicationsQueryKey(jobId) });
-      }
+    updateApplication.mutate(
+      { applicationId, data: { stageId } },
+      {
+        onError: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListJobApplicationsQueryKey(jobId),
+          });
+        },
+      },
+    );
+  };
+
+  const handleAddCandidate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCandidate) return;
+    createApplication.mutate(
+      {
+        data: {
+          jobId,
+          candidateId: parseInt(selectedCandidate, 10),
+          source,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListJobApplicationsQueryKey(jobId),
+          });
+          setSelectedCandidate("");
+          setAddOpen(false);
+          toast({ title: "Candidate added to pipeline." });
+        },
+        onError: () =>
+          toast({
+            title: "Failed to add candidate.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const openEdit = () => {
+    if (!job) return;
+    setEditForm({
+      title: job.title,
+      department: job.department ?? "",
+      location: job.location ?? "",
+      status: job.status,
     });
+    setEditOpen(true);
+  };
+
+  const handleEditJob = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateJob.mutate(
+      {
+        jobId,
+        data: {
+          title: editForm.title.trim() || undefined,
+          department: editForm.department || undefined,
+          location: editForm.location || undefined,
+          status: editForm.status || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(jobId) });
+          setEditOpen(false);
+          toast({ title: "Job updated." });
+        },
+        onError: () =>
+          toast({ title: "Failed to update job.", variant: "destructive" }),
+      },
+    );
   };
 
   if (isJobLoading || isStagesLoading) {
@@ -60,7 +182,12 @@ export default function JobDetail() {
         <div className="animate-pulse h-8 w-64 bg-muted rounded mb-4"></div>
         <div className="animate-pulse h-4 w-96 bg-muted rounded mb-8"></div>
         <div className="flex-1 flex gap-4">
-          {[1,2,3,4].map(i => <div key={i} className="w-[300px] bg-muted/50 rounded-lg animate-pulse"></div>)}
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="w-[300px] bg-muted/50 rounded-lg animate-pulse"
+            ></div>
+          ))}
         </div>
       </div>
     );
@@ -86,27 +213,182 @@ export default function JobDetail() {
                 {job.location}
               </div>
             )}
-            <div>{job.employmentType?.replace('_', ' ')}</div>
-            <div className="text-xs bg-muted px-2 py-0.5 rounded text-foreground capitalize">{job.status}</div>
+            <div>{job.employmentType?.replace("_", " ")}</div>
+            <div className="text-xs bg-muted px-2 py-0.5 rounded text-foreground capitalize">
+              {job.status}
+            </div>
           </div>
         </div>
         <div className="flex gap-2">
-          <button className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted">Edit Job</button>
-          <button className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90">Add Candidate</button>
+          <button
+            onClick={openEdit}
+            className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+          >
+            Edit Job
+          </button>
+          <button
+            onClick={() => setAddOpen(true)}
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" /> Add Candidate
+          </button>
         </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-hidden">
         {isAppsLoading ? (
-          <div className="flex h-full items-center justify-center text-muted-foreground">Loading applications...</div>
+          <div className="flex h-full items-center justify-center text-muted-foreground">
+            Loading applications...
+          </div>
         ) : (
-          <KanbanBoard 
-            stages={stages} 
-            applications={applications} 
-            onMoveApplication={handleMoveApplication} 
+          <KanbanBoard
+            stages={stages}
+            applications={applications}
+            onMoveApplication={handleMoveApplication}
           />
         )}
       </div>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Candidate to Pipeline</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleAddCandidate} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Candidate</Label>
+              <Select
+                value={selectedCandidate}
+                onValueChange={setSelectedCandidate}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a candidate" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableCandidates.length ? (
+                    availableCandidates.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.firstName} {c.lastName}
+                        {c.currentTitle ? ` — ${c.currentTitle}` : ""}
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <div className="px-3 py-2 text-sm text-muted-foreground">
+                      No available candidates. Add candidates first.
+                    </div>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Source</Label>
+              <Select value={source} onValueChange={setSource}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="portal">Career Portal</SelectItem>
+                  <SelectItem value="linkedin">LinkedIn</SelectItem>
+                  <SelectItem value="referral">Referral</SelectItem>
+                  <SelectItem value="agency">Agency</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={createApplication.isPending || !selectedCandidate}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                {createApplication.isPending ? "Adding..." : "Add to Pipeline"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Job</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEditJob} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                value={editForm.title}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, title: e.target.value })
+                }
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-department">Department</Label>
+                <Input
+                  id="edit-department"
+                  value={editForm.department}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, department: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-location">Location</Label>
+                <Input
+                  id="edit-location"
+                  value={editForm.location}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, location: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Status</Label>
+              <Select
+                value={editForm.status}
+                onValueChange={(v) => setEditForm({ ...editForm, status: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="open">Open</SelectItem>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="closed">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updateJob.isPending}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                {updateJob.isPending ? "Saving..." : "Save Changes"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

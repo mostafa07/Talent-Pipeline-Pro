@@ -10,6 +10,8 @@ A multi-tenant applicant tracking system (ATS) SaaS. Recruiting teams manage job
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/scripts run seed` — seed demo data (dev only; requires an existing logged-in user)
+- `pnpm --filter @workspace/api-server run test` — run integration tests (vitest + supertest)
 - Required env: `DATABASE_URL`, `SESSION_SECRET`, Replit Auth vars, `AI_INTEGRATIONS_OPENAI_BASE_URL` / `AI_INTEGRATIONS_OPENAI_API_KEY`
 
 Run/restart apps via Replit workflows (`artifacts/api-server: API Server`, `artifacts/web: web`), not root `pnpm dev`.

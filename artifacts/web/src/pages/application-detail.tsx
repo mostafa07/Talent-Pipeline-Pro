@@ -7,6 +7,9 @@ import {
   useListInterviews,
   useListFeedback,
   useCreateNote,
+  useCreateInterview,
+  useCreateFeedback,
+  useAnalyzeApplication,
   getListNotesQueryKey,
   getListInterviewsQueryKey,
   getListFeedbackQueryKey
@@ -15,8 +18,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format, formatDistanceToNow } from "date-fns";
-import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send } from "lucide-react";
+import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send, Sparkles } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ApplicationDetail() {
   const { id: idStr } = useParams();
@@ -46,6 +59,23 @@ export default function ApplicationDetail() {
   );
 
   const createNote = useCreateNote();
+  const createInterview = useCreateInterview();
+  const createFeedback = useCreateFeedback();
+  const analyzeApplication = useAnalyzeApplication();
+  const { toast } = useToast();
+
+  const [interviewForm, setInterviewForm] = useState({
+    scheduledAt: "",
+    type: "video",
+    interviewerName: "",
+    location: "",
+    notes: "",
+  });
+  const [feedbackForm, setFeedbackForm] = useState({
+    recommendation: "hire",
+    rating: "4",
+    comment: "",
+  });
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +90,90 @@ export default function ApplicationDetail() {
         queryClient.invalidateQueries({ queryKey: getListNotesQueryKey(id) });
       }
     });
+  };
+
+  const handleScheduleInterview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!interviewForm.scheduledAt) return;
+    createInterview.mutate(
+      {
+        applicationId: id,
+        data: {
+          scheduledAt: new Date(interviewForm.scheduledAt).toISOString(),
+          type: interviewForm.type,
+          interviewerName: interviewForm.interviewerName || undefined,
+          location: interviewForm.location || undefined,
+          notes: interviewForm.notes || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          setInterviewForm({
+            scheduledAt: "",
+            type: "technical",
+            interviewerName: "",
+            location: "",
+            notes: "",
+          });
+          queryClient.invalidateQueries({
+            queryKey: getListInterviewsQueryKey(id),
+          });
+          toast({ title: "Interview scheduled." });
+        },
+        onError: () =>
+          toast({
+            title: "Failed to schedule interview.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const handleSubmitFeedback = (e: React.FormEvent) => {
+    e.preventDefault();
+    createFeedback.mutate(
+      {
+        applicationId: id,
+        data: {
+          recommendation: feedbackForm.recommendation,
+          rating: feedbackForm.rating ? parseInt(feedbackForm.rating, 10) : undefined,
+          comment: feedbackForm.comment || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          setFeedbackForm({ recommendation: "hire", rating: "4", comment: "" });
+          queryClient.invalidateQueries({
+            queryKey: getListFeedbackQueryKey(id),
+          });
+          toast({ title: "Feedback submitted." });
+        },
+        onError: () =>
+          toast({
+            title: "Failed to submit feedback.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const handleAnalyze = () => {
+    analyzeApplication.mutate(
+      { applicationId: id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getGetApplicationQueryKey(id),
+          });
+          toast({ title: "AI analysis complete." });
+        },
+        onError: () =>
+          toast({
+            title: "AI analysis failed.",
+            variant: "destructive",
+          }),
+      },
+    );
   };
 
   if (isAppLoading) return <div className="p-8 animate-pulse"><div className="h-32 bg-muted rounded-lg"></div></div>;
@@ -112,23 +226,36 @@ export default function ApplicationDetail() {
         <div className="lg:col-span-2 space-y-6">
           
           {/* AI Summary */}
-          {(application.aiSummary || application.aiScore) && (
-            <Card className="border-primary/20 bg-primary/5">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg flex items-center gap-2 text-primary">
-                  <Bot className="w-5 h-5" /> AI Analysis
-                  {application.aiScore && (
-                    <span className="ml-auto text-sm bg-primary text-primary-foreground px-2 py-0.5 rounded-full">
-                      Match Score: {application.aiScore}/100
-                    </span>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm leading-relaxed">{application.aiSummary || "No summary generated."}</p>
-              </CardContent>
-            </Card>
-          )}
+          <Card className="border-primary/20 bg-primary/5">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg flex items-center gap-2 text-primary">
+                <Bot className="w-5 h-5" /> AI Analysis
+                {application.aiScore != null && (
+                  <span className="ml-auto text-sm bg-primary text-primary-foreground px-2 py-0.5 rounded-full">
+                    Match Score: {application.aiScore}/100
+                  </span>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm leading-relaxed">
+                {application.aiSummary ||
+                  "No analysis yet. Run AI analysis to score this candidate against the job requirements."}
+              </p>
+              <button
+                onClick={handleAnalyze}
+                disabled={analyzeApplication.isPending}
+                className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 hover:opacity-90"
+              >
+                <Sparkles className="w-4 h-4" />
+                {analyzeApplication.isPending
+                  ? "Analyzing..."
+                  : application.aiSummary
+                    ? "Re-run Analysis"
+                    : "Analyze with AI"}
+              </button>
+            </CardContent>
+          </Card>
 
           <Tabs defaultValue="notes" className="w-full">
             <TabsList className="w-full justify-start border-b rounded-none p-0 h-auto bg-transparent">
@@ -180,7 +307,74 @@ export default function ApplicationDetail() {
               </div>
             </TabsContent>
 
-            <TabsContent value="feedback" className="pt-6">
+            <TabsContent value="feedback" className="pt-6 space-y-6">
+              <form
+                onSubmit={handleSubmitFeedback}
+                className="space-y-4 p-4 rounded-lg border bg-muted/20"
+              >
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label>Recommendation</Label>
+                    <Select
+                      value={feedbackForm.recommendation}
+                      onValueChange={(v) =>
+                        setFeedbackForm({ ...feedbackForm, recommendation: v })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="hire">Hire</SelectItem>
+                        <SelectItem value="maybe">Maybe</SelectItem>
+                        <SelectItem value="no_hire">No Hire</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Rating</Label>
+                    <Select
+                      value={feedbackForm.rating}
+                      onValueChange={(v) =>
+                        setFeedbackForm({ ...feedbackForm, rating: v })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <SelectItem key={n} value={String(n)}>
+                            {n} / 5
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="fb-comment">Comment</Label>
+                  <textarea
+                    id="fb-comment"
+                    value={feedbackForm.comment}
+                    onChange={(e) =>
+                      setFeedbackForm({ ...feedbackForm, comment: e.target.value })
+                    }
+                    placeholder="Share your assessment of this candidate..."
+                    className="w-full min-h-[80px] p-3 rounded-lg border bg-background outline-none text-sm resize-none"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={createFeedback.isPending}
+                    className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                  >
+                    {createFeedback.isPending ? "Submitting..." : "Submit Feedback"}
+                  </button>
+                </div>
+              </form>
+
               {feedbacks.length ? (
                 <div className="space-y-4">
                   {feedbacks.map(fb => (
@@ -221,7 +415,90 @@ export default function ApplicationDetail() {
               )}
             </TabsContent>
 
-            <TabsContent value="interviews" className="pt-6">
+            <TabsContent value="interviews" className="pt-6 space-y-6">
+              <form
+                onSubmit={handleScheduleInterview}
+                className="space-y-4 p-4 rounded-lg border bg-muted/20"
+              >
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="iv-when">Date &amp; Time</Label>
+                    <Input
+                      id="iv-when"
+                      type="datetime-local"
+                      value={interviewForm.scheduledAt}
+                      onChange={(e) =>
+                        setInterviewForm({
+                          ...interviewForm,
+                          scheduledAt: e.target.value,
+                        })
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Type</Label>
+                    <Select
+                      value={interviewForm.type}
+                      onValueChange={(v) =>
+                        setInterviewForm({ ...interviewForm, type: v })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="phone">Phone Screen</SelectItem>
+                        <SelectItem value="video">Video</SelectItem>
+                        <SelectItem value="technical">Technical</SelectItem>
+                        <SelectItem value="onsite">Onsite</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="iv-interviewer">Interviewer</Label>
+                    <Input
+                      id="iv-interviewer"
+                      value={interviewForm.interviewerName}
+                      onChange={(e) =>
+                        setInterviewForm({
+                          ...interviewForm,
+                          interviewerName: e.target.value,
+                        })
+                      }
+                      placeholder="Name"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="iv-location">Location / Link</Label>
+                    <Input
+                      id="iv-location"
+                      value={interviewForm.location}
+                      onChange={(e) =>
+                        setInterviewForm({
+                          ...interviewForm,
+                          location: e.target.value,
+                        })
+                      }
+                      placeholder="Video call or office"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={createInterview.isPending}
+                    className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                  >
+                    {createInterview.isPending
+                      ? "Scheduling..."
+                      : "Schedule Interview"}
+                  </button>
+                </div>
+              </form>
+
               {interviews.length ? (
                 <div className="space-y-4">
                   {interviews.map(interview => (

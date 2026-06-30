@@ -1,1 +1,1 @@
-- [Multi-tenant isolation](multi-tenant-isolation.md) — membership checks aren't enough; validate every cross-entity ID belongs to the same company/job on writes.
+- [Enum alignment UI↔DB](enum-alignment.md) — generated Zod bodies type enum fields as plain `string`, so invalid select values reach the DB and 500; keep UI <Select> values matching pgEnum members.

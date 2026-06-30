@@ -1,40 +1,122 @@
-import React from "react";
-import { useListJobs, getListJobsQueryKey } from "@workspace/api-client-react";
+import React, { useState } from "react";
+import {
+  useListJobs,
+  getListJobsQueryKey,
+  useCreateJob,
+} from "@workspace/api-client-react";
 import { useAppContext } from "@/lib/context";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { format } from "date-fns";
-import { MapPin, Briefcase as BriefcaseIcon, Users } from "lucide-react";
+import { MapPin, Briefcase as BriefcaseIcon, Users, Plus } from "lucide-react";
 import { Link } from "wouter";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+
+const emptyForm = {
+  title: "",
+  department: "",
+  location: "",
+  employmentType: "full_time",
+  description: "",
+  requirements: "",
+  status: "open",
+};
 
 export default function Jobs() {
   const { companyId } = useAppContext();
-  
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+
   const { data: jobs, isLoading } = useListJobs(
     { companyId: companyId! },
-    { query: { enabled: !!companyId, queryKey: getListJobsQueryKey({ companyId: companyId! }) } }
+    {
+      query: {
+        enabled: !!companyId,
+        queryKey: getListJobsQueryKey({ companyId: companyId! }),
+      },
+    },
   );
+
+  const createJob = useCreateJob();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!companyId || !form.title.trim()) return;
+    createJob.mutate(
+      {
+        data: {
+          companyId,
+          title: form.title.trim(),
+          department: form.department || undefined,
+          location: form.location || undefined,
+          employmentType: form.employmentType || undefined,
+          description: form.description || undefined,
+          requirements: form.requirements || undefined,
+          status: form.status || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListJobsQueryKey({ companyId }),
+          });
+          setForm(emptyForm);
+          setOpen(false);
+          toast({ title: "Job created." });
+        },
+        onError: () =>
+          toast({ title: "Failed to create job.", variant: "destructive" }),
+      },
+    );
+  };
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Jobs</h1>
-        <button className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm">
-          Create Job
+        <button
+          onClick={() => setOpen(true)}
+          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2"
+        >
+          <Plus className="w-4 h-4" /> Create Job
         </button>
       </div>
 
       {isLoading ? (
         <div className="space-y-4">
-          {[1,2,3].map(i => <div key={i} className="h-32 bg-muted animate-pulse rounded-lg"></div>)}
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-32 bg-muted animate-pulse rounded-lg"></div>
+          ))}
         </div>
       ) : jobs?.length ? (
         <div className="grid gap-4">
-          {jobs.map(job => (
+          {jobs.map((job) => (
             <Link key={job.id} href={`/jobs/${job.id}`} className="block group">
               <Card className="p-6 transition-all hover:border-primary/50 hover:shadow-md cursor-pointer">
                 <div className="flex items-start justify-between">
                   <div>
-                    <h2 className="text-xl font-semibold mb-2 group-hover:text-primary transition-colors">{job.title}</h2>
+                    <h2 className="text-xl font-semibold mb-2 group-hover:text-primary transition-colors">
+                      {job.title}
+                    </h2>
                     <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
                       {job.department && (
                         <div className="flex items-center gap-1">
@@ -55,11 +137,17 @@ export default function Jobs() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium capitalize
-                      ${job.status === 'open' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 
-                        job.status === 'draft' ? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' : 
-                        'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}
-                    `}>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-medium capitalize
+                      ${
+                        job.status === "open"
+                          ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                          : job.status === "draft"
+                            ? "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                            : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                      }
+                    `}
+                    >
                       {job.status}
                     </span>
                     <span className="text-xs text-muted-foreground">
@@ -74,10 +162,133 @@ export default function Jobs() {
       ) : (
         <div className="text-center py-20 bg-muted/30 rounded-lg border border-dashed">
           <BriefcaseIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-20" />
-          <h3 className="text-lg font-medium text-foreground mb-1">No jobs found</h3>
-          <p className="text-sm text-muted-foreground">Create your first job posting to start tracking candidates.</p>
+          <h3 className="text-lg font-medium text-foreground mb-1">
+            No jobs found
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            Create your first job posting to start tracking candidates.
+          </p>
         </div>
       )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create Job</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="title">Title</Label>
+              <Input
+                id="title"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                placeholder="Senior Software Engineer"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="department">Department</Label>
+                <Input
+                  id="department"
+                  value={form.department}
+                  onChange={(e) =>
+                    setForm({ ...form, department: e.target.value })
+                  }
+                  placeholder="Engineering"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="location">Location</Label>
+                <Input
+                  id="location"
+                  value={form.location}
+                  onChange={(e) =>
+                    setForm({ ...form, location: e.target.value })
+                  }
+                  placeholder="Remote"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Employment Type</Label>
+                <Select
+                  value={form.employmentType}
+                  onValueChange={(v) => setForm({ ...form, employmentType: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="full_time">Full-time</SelectItem>
+                    <SelectItem value="part_time">Part-time</SelectItem>
+                    <SelectItem value="contract">Contract</SelectItem>
+                    <SelectItem value="internship">Internship</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Status</Label>
+                <Select
+                  value={form.status}
+                  onValueChange={(v) => setForm({ ...form, status: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="open">Open</SelectItem>
+                    <SelectItem value="draft">Draft</SelectItem>
+                    <SelectItem value="closed">Closed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={form.description}
+                onChange={(e) =>
+                  setForm({ ...form, description: e.target.value })
+                }
+                placeholder="Role overview and responsibilities"
+                rows={3}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="requirements">Requirements</Label>
+              <Textarea
+                id="requirements"
+                value={form.requirements}
+                onChange={(e) =>
+                  setForm({ ...form, requirements: e.target.value })
+                }
+                placeholder="Required skills and experience (used for AI candidate analysis)"
+                rows={3}
+              />
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={createJob.isPending}
+                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                {createJob.isPending ? "Creating..." : "Create Job"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

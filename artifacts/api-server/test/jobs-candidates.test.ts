@@ -1,0 +1,88 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import request from "supertest";
+import app from "../src/app";
+import {
+  createTestUser,
+  deleteTestUser,
+  deleteCompany,
+  createCompanyDirect,
+  addMemberDirect,
+  type TestUser,
+} from "./helpers";
+
+describe("jobs and candidates", () => {
+  let user: TestUser;
+  let companyId: number;
+
+  beforeAll(async () => {
+    user = await createTestUser();
+    const company = await createCompanyDirect("Jobs Test Co");
+    companyId = company.id;
+    await addMemberDirect(companyId, user.id, "admin");
+  });
+
+  afterAll(async () => {
+    await deleteCompany(companyId);
+    await deleteTestUser(user.id);
+  });
+
+  it("creates a job and auto-generates pipeline stages", async () => {
+    const res = await request(app)
+      .post("/api/jobs")
+      .set(...user.authHeader)
+      .send({
+        companyId,
+        title: "Backend Engineer",
+        department: "Engineering",
+        employmentType: "full_time",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.title).toBe("Backend Engineer");
+    const jobId = res.body.id;
+
+    const stages = await request(app)
+      .get(`/api/jobs/${jobId}/stages`)
+      .set(...user.authHeader);
+    expect(stages.status).toBe(200);
+    expect(stages.body.length).toBeGreaterThan(0);
+  });
+
+  it("lists jobs for the company", async () => {
+    const res = await request(app)
+      .get("/api/jobs")
+      .query({ companyId })
+      .set(...user.authHeader);
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("creates and lists candidates", async () => {
+    const create = await request(app)
+      .post("/api/candidates")
+      .set(...user.authHeader)
+      .send({ companyId, firstName: "Jane", lastName: "Doe" });
+    expect(create.status).toBe(201);
+    expect(create.body.firstName).toBe("Jane");
+
+    const list = await request(app)
+      .get("/api/candidates")
+      .query({ companyId })
+      .set(...user.authHeader);
+    expect(list.status).toBe(200);
+    expect(
+      list.body.some((c: { id: number }) => c.id === create.body.id),
+    ).toBe(true);
+  });
+
+  it("rejects creating a job for a company the user is not a member of", async () => {
+    const outsider = await createTestUser();
+    const res = await request(app)
+      .post("/api/jobs")
+      .set(...outsider.authHeader)
+      .send({ companyId, title: "Hacker Role" });
+    expect(res.status).toBe(403);
+    await deleteTestUser(outsider.id);
+  });
+});

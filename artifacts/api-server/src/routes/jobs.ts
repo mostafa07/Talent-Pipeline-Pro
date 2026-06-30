@@ -15,6 +15,8 @@ import {
   ListJobsResponse,
   CreateJobBody,
   CreateJobResponse,
+  ReorderJobsBody,
+  ReorderJobsResponse,
   GenerateJobDraftBody,
   GenerateJobDraftResponse,
   GetJobParams,
@@ -98,6 +100,7 @@ function serializeJob(job: typeof jobsTable.$inferSelect, candidateCount = 0) {
     description: job.description,
     requirements: job.requirements,
     status: job.status,
+    position: job.position,
     candidateCount,
     createdAt: iso(job.createdAt),
   };
@@ -119,7 +122,10 @@ router.get("/jobs", async (req, res) => {
     .select()
     .from(jobsTable)
     .where(and(...conditions))
-    .orderBy(sql`${jobsTable.createdAt} DESC`);
+    .orderBy(
+      sql`${jobsTable.position} ASC`,
+      sql`${jobsTable.createdAt} DESC`,
+    );
 
   const counts = await db
     .select({
@@ -145,6 +151,13 @@ router.post("/jobs", async (req, res) => {
   const member = await requireMember(req, res, body.companyId);
   if (!member) return;
 
+  // New jobs go to the top of the manual order (most negative position) so
+  // they appear first without rewriting every existing row.
+  const [{ minPosition }] = await db
+    .select({ minPosition: sql<number>`COALESCE(MIN(${jobsTable.position}), 0)` })
+    .from(jobsTable)
+    .where(eq(jobsTable.companyId, body.companyId));
+
   const [job] = await db
     .insert(jobsTable)
     .values({
@@ -159,6 +172,7 @@ router.post("/jobs", async (req, res) => {
       requirements: body.requirements,
       status:
         (body.status as typeof jobsTable.$inferSelect.status) ?? "open",
+      position: Number(minPosition) - 1,
     })
     .returning();
 
@@ -181,6 +195,80 @@ router.post("/jobs", async (req, res) => {
   });
 
   res.status(201).json(CreateJobResponse.parse(serializeJob(job, 0)));
+});
+
+// Persist manual ordering of jobs within a company. A single transactional
+// bulk update keeps positions from colliding mid-update; positions are not
+// uniquely indexed (unlike stages) so partial updates can't deadlock or fail.
+router.post("/jobs/reorder", async (req, res) => {
+  const body = ReorderJobsBody.parse(req.body);
+  const member = await requireMember(req, res, body.companyId);
+  if (!member) return;
+
+  const ids = body.jobIds;
+  if (ids.length === 0) {
+    res.json(ReorderJobsResponse.parse([]));
+    return;
+  }
+  if (new Set(ids).size !== ids.length) {
+    res.status(400).json({ error: "Duplicate job ids in reorder request" });
+    return;
+  }
+
+  // Every id must belong to this company before we write anything.
+  const owned = await db
+    .select({ id: jobsTable.id })
+    .from(jobsTable)
+    .where(
+      and(eq(jobsTable.companyId, body.companyId), inArray(jobsTable.id, ids)),
+    );
+  if (owned.length !== ids.length) {
+    res
+      .status(400)
+      .json({ error: "One or more jobs do not belong to this company" });
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < ids.length; i++) {
+      await tx
+        .update(jobsTable)
+        .set({ position: i })
+        .where(
+          and(
+            eq(jobsTable.id, ids[i]),
+            eq(jobsTable.companyId, body.companyId),
+          ),
+        );
+    }
+  });
+
+  const jobs = await db
+    .select()
+    .from(jobsTable)
+    .where(eq(jobsTable.companyId, body.companyId))
+    .orderBy(
+      sql`${jobsTable.position} ASC`,
+      sql`${jobsTable.createdAt} DESC`,
+    );
+
+  const counts = await db
+    .select({
+      jobId: applicationsTable.jobId,
+      total: count(applicationsTable.id),
+    })
+    .from(applicationsTable)
+    .where(
+      sql`${applicationsTable.jobId} IN (SELECT id FROM jobs WHERE company_id = ${body.companyId})`,
+    )
+    .groupBy(applicationsTable.jobId);
+  const countByJob = new Map(counts.map((c) => [c.jobId, Number(c.total)]));
+
+  res.json(
+    ReorderJobsResponse.parse(
+      jobs.map((j) => serializeJob(j, countByJob.get(j.id) ?? 0)),
+    ),
+  );
 });
 
 const EMPLOYMENT_TYPES = [

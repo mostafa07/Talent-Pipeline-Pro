@@ -153,6 +153,7 @@ export const jobsTable = pgTable("jobs", {
   description: text("description"),
   requirements: text("requirements"),
   status: jobStatusEnum("status").notNull().default("open"),
+  position: integer("position").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -244,6 +245,7 @@ export const applicationsTable = pgTable("applications", {
   aiSummary: text("ai_summary"),
   aiBreakdown: jsonb("ai_breakdown").$type<AiBreakdown>(),
   screeningFlag: screeningFlagEnum("screening_flag"),
+  position: integer("position").notNull().default(0),
   appliedAt: timestamp("applied_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

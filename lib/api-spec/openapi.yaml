@@ -378,6 +378,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Job"
+  /jobs/reorder:
+    post:
+      operationId: reorderJobs
+      tags: [jobs]
+      summary: Persist manual ordering of jobs within a company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobReorderInput"
+      responses:
+        "200":
+          description: Reordered jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+        "400":
+          description: Invalid reorder request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /jobs/generate:
     post:
       operationId: generateJobDraft
@@ -853,6 +879,34 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Application"
+  /jobs/{jobId}/applications/reorder:
+    post:
+      operationId: reorderApplications
+      tags: [applications]
+      summary: Persist manual ordering of candidate cards within a stage
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationReorderInput"
+      responses:
+        "200":
+          description: Reordered applications for the job (board data)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Application"
+        "400":
+          description: Invalid reorder request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /applications:
     post:
       operationId: createApplication
@@ -1943,6 +1997,9 @@ components:
         status:
           type: string
           description: open, closed, or draft
+        position:
+          type: integer
+          description: Manual ordering position within the company
         candidateCount:
           type: ["integer", "null"]
         createdAt:
@@ -1986,6 +2043,17 @@ components:
           type: string
         status:
           type: string
+    JobReorderInput:
+      type: object
+      required: [companyId, jobIds]
+      properties:
+        companyId:
+          type: integer
+        jobIds:
+          type: array
+          description: Job ids in their new top-to-bottom order
+          items:
+            type: integer
     JobGenerateInput:
       type: object
       required: [companyId, brief]
@@ -2325,6 +2393,9 @@ components:
           description: recommended, review, unlikely
         appliedAt:
           type: string
+        position:
+          type: integer
+          description: Manual ordering position within the stage
         candidate:
           oneOf:
             - $ref: "#/components/schemas/Candidate"
@@ -2362,6 +2433,9 @@ components:
           description: recommended, review, unlikely
         appliedAt:
           type: string
+        position:
+          type: integer
+          description: Manual ordering position within the stage
         candidate:
           oneOf:
             - $ref: "#/components/schemas/Candidate"
@@ -2397,6 +2471,17 @@ components:
           type: integer
         source:
           type: string
+    ApplicationReorderInput:
+      type: object
+      required: [stageId, applicationIds]
+      properties:
+        stageId:
+          type: integer
+        applicationIds:
+          type: array
+          description: Application ids in their new top-to-bottom order within the stage
+          items:
+            type: integer
 
     Note:
       type: object

@@ -13,6 +13,7 @@ import {
   useUpdateStage,
   useCreateStage,
   useDeleteStage,
+  useReorderApplications,
   useListCandidates,
   getListCandidatesQueryKey,
   useGetCompany,
@@ -102,6 +103,7 @@ export default function JobDetail() {
   const updateStage = useUpdateStage();
   const createStage = useCreateStage();
   const deleteStage = useDeleteStage();
+  const reorderApplications = useReorderApplications();
   const recommendCandidates = useRecommendCandidates();
   const jobLeaderboard = useJobLeaderboard();
 
@@ -172,6 +174,42 @@ export default function JobDetail() {
         onError: () => {
           queryClient.invalidateQueries({
             queryKey: getListJobApplicationsQueryKey(jobId),
+          });
+        },
+      },
+    );
+  };
+
+  const handleReorderApplications = (
+    stageId: number,
+    orderedIds: number[],
+  ) => {
+    const rank = new Map(orderedIds.map((id, idx) => [id, idx]));
+    queryClient.setQueryData(
+      getListJobApplicationsQueryKey(jobId),
+      (old: any) => {
+        if (!old) return old;
+        return old.map((app: any) =>
+          rank.has(app.id) ? { ...app, position: rank.get(app.id) } : app,
+        );
+      },
+    );
+
+    reorderApplications.mutate(
+      { jobId, data: { stageId, applicationIds: orderedIds } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListJobApplicationsQueryKey(jobId),
+          });
+        },
+        onError: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListJobApplicationsQueryKey(jobId),
+          });
+          toast({
+            title: "Failed to reorder candidates.",
+            variant: "destructive",
           });
         },
       },
@@ -517,6 +555,8 @@ export default function JobDetail() {
             onUpdateStage={handleUpdateStage}
             onCreateStage={handleCreateStage}
             onDeleteStage={handleDeleteStage}
+            onReorderApplications={handleReorderApplications}
+            prefsKey={jobId}
           />
         )}
       </div>

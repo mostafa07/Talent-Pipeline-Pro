@@ -294,6 +294,7 @@ export const ListJobsResponseItem = zod.object({
   "description": zod.string().nullish(),
   "requirements": zod.string().nullish(),
   "status": zod.string().describe('open, closed, or draft'),
+  "position": zod.number().optional().describe('Manual ordering position within the company'),
   "candidateCount": zod.number().nullish(),
   "createdAt": zod.string()
 })
@@ -324,9 +325,35 @@ export const CreateJobResponse = zod.object({
   "description": zod.string().nullish(),
   "requirements": zod.string().nullish(),
   "status": zod.string().describe('open, closed, or draft'),
+  "position": zod.number().optional().describe('Manual ordering position within the company'),
   "candidateCount": zod.number().nullish(),
   "createdAt": zod.string()
 })
+
+
+/**
+ * @summary Persist manual ordering of jobs within a company
+ */
+export const ReorderJobsBody = zod.object({
+  "companyId": zod.number(),
+  "jobIds": zod.array(zod.number()).describe('Job ids in their new top-to-bottom order')
+})
+
+export const ReorderJobsResponseItem = zod.object({
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "title": zod.string(),
+  "department": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "employmentType": zod.string().nullish().describe('full_time, part_time, contract, internship'),
+  "description": zod.string().nullish(),
+  "requirements": zod.string().nullish(),
+  "status": zod.string().describe('open, closed, or draft'),
+  "position": zod.number().optional().describe('Manual ordering position within the company'),
+  "candidateCount": zod.number().nullish(),
+  "createdAt": zod.string()
+})
+export const ReorderJobsResponse = zod.array(ReorderJobsResponseItem)
 
 
 /**
@@ -367,6 +394,7 @@ export const GetJobResponse = zod.object({
   "description": zod.string().nullish(),
   "requirements": zod.string().nullish(),
   "status": zod.string().describe('open, closed, or draft'),
+  "position": zod.number().optional().describe('Manual ordering position within the company'),
   "candidateCount": zod.number().nullish(),
   "createdAt": zod.string()
 })
@@ -399,6 +427,7 @@ export const UpdateJobResponse = zod.object({
   "description": zod.string().nullish(),
   "requirements": zod.string().nullish(),
   "status": zod.string().describe('open, closed, or draft'),
+  "position": zod.number().optional().describe('Manual ordering position within the company'),
   "candidateCount": zod.number().nullish(),
   "createdAt": zod.string()
 })
@@ -646,6 +675,7 @@ export const GetCandidateResponse = zod.object({
 }).nullish(),
   "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
+  "position": zod.number().optional().describe('Manual ordering position within the stage'),
   "candidate": zod.object({
   "id": zod.number(),
   "companyId": zod.number(),
@@ -906,6 +936,7 @@ export const ListJobApplicationsResponseItem = zod.object({
 }).nullish(),
   "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
+  "position": zod.number().optional().describe('Manual ordering position within the stage'),
   "candidate": zod.object({
   "id": zod.number(),
   "companyId": zod.number(),
@@ -925,6 +956,59 @@ export const ListJobApplicationsResponseItem = zod.object({
   "jobTitle": zod.string().nullish()
 })
 export const ListJobApplicationsResponse = zod.array(ListJobApplicationsResponseItem)
+
+
+/**
+ * @summary Persist manual ordering of candidate cards within a stage
+ */
+export const ReorderApplicationsParams = zod.object({
+  "jobId": zod.coerce.number()
+})
+
+export const ReorderApplicationsBody = zod.object({
+  "stageId": zod.number(),
+  "applicationIds": zod.array(zod.number()).describe('Application ids in their new top-to-bottom order within the stage')
+})
+
+export const ReorderApplicationsResponseItem = zod.object({
+  "id": zod.number(),
+  "jobId": zod.number(),
+  "candidateId": zod.number(),
+  "stageId": zod.number(),
+  "source": zod.string().describe('linkedin, portal, referral, agency, other'),
+  "status": zod.string().describe('active, hired, rejected, withdrawn'),
+  "rating": zod.number().nullish(),
+  "aiScore": zod.number().nullish(),
+  "aiSummary": zod.string().nullish(),
+  "aiBreakdown": zod.object({
+  "skillsMatch": zod.number().describe('0-100 skills alignment score'),
+  "experienceMatch": zod.number().describe('0-100 experience alignment score'),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string()),
+  "recommendation": zod.string().describe('strong_hire, hire, maybe, no_hire')
+}).nullish(),
+  "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
+  "appliedAt": zod.string(),
+  "position": zod.number().optional().describe('Manual ordering position within the stage'),
+  "candidate": zod.object({
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
+}).nullish(),
+  "jobTitle": zod.string().nullish()
+})
+export const ReorderApplicationsResponse = zod.array(ReorderApplicationsResponseItem)
 
 
 /**
@@ -956,6 +1040,7 @@ export const CreateApplicationResponse = zod.object({
 }).nullish(),
   "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
+  "position": zod.number().optional().describe('Manual ordering position within the stage'),
   "candidate": zod.object({
   "id": zod.number(),
   "companyId": zod.number(),
@@ -999,6 +1084,7 @@ export const GetApplicationResponse = zod.object({
 }).nullish(),
   "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
+  "position": zod.number().optional().describe('Manual ordering position within the stage'),
   "candidate": zod.object({
   "id": zod.number(),
   "companyId": zod.number(),
@@ -1025,6 +1111,7 @@ export const GetApplicationResponse = zod.object({
   "description": zod.string().nullish(),
   "requirements": zod.string().nullish(),
   "status": zod.string().describe('open, closed, or draft'),
+  "position": zod.number().optional().describe('Manual ordering position within the company'),
   "candidateCount": zod.number().nullish(),
   "createdAt": zod.string()
 }).nullish(),
@@ -1073,6 +1160,7 @@ export const UpdateApplicationResponse = zod.object({
 }).nullish(),
   "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
+  "position": zod.number().optional().describe('Manual ordering position within the stage'),
   "candidate": zod.object({
   "id": zod.number(),
   "companyId": zod.number(),
@@ -1126,6 +1214,7 @@ export const AnalyzeApplicationResponse = zod.object({
 }).nullish(),
   "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
+  "position": zod.number().optional().describe('Manual ordering position within the stage'),
   "candidate": zod.object({
   "id": zod.number(),
   "companyId": zod.number(),

@@ -13,7 +13,7 @@ import {
   usersTable,
   activityTable,
 } from "@workspace/db";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import {
   jsonCompletion,
@@ -29,6 +29,9 @@ import {
   ListJobApplicationsResponse,
   CreateApplicationBody,
   CreateApplicationResponse,
+  ReorderApplicationsParams,
+  ReorderApplicationsBody,
+  ReorderApplicationsResponse,
   GetApplicationParams,
   GetApplicationResponse,
   UpdateApplicationParams,
@@ -113,6 +116,7 @@ function serializeApplication(
     aiBreakdown: app.aiBreakdown ?? null,
     screeningFlag: app.screeningFlag ?? null,
     appliedAt: iso(app.appliedAt),
+    position: app.position,
     candidate: candidate ? serializeCandidate(candidate) : null,
     jobTitle,
   };
@@ -142,7 +146,10 @@ router.get("/jobs/:jobId/applications", async (req, res) => {
         isNull(candidatesTable.archivedAt),
       ),
     )
-    .orderBy(sql`${applicationsTable.appliedAt} DESC`);
+    .orderBy(
+      sql`${applicationsTable.position} ASC`,
+      sql`${applicationsTable.appliedAt} DESC`,
+    );
 
   res.json(
     ListJobApplicationsResponse.parse(
@@ -192,6 +199,15 @@ router.post("/applications", async (req, res) => {
     }
   }
 
+  // Land new cards at the top of their stage (most negative position) without
+  // rewriting existing rows.
+  const [{ minPosition }] = await db
+    .select({
+      minPosition: sql<number>`COALESCE(MIN(${applicationsTable.position}), 0)`,
+    })
+    .from(applicationsTable)
+    .where(eq(applicationsTable.stageId, stageId));
+
   const [app] = await db
     .insert(applicationsTable)
     .values({
@@ -200,6 +216,7 @@ router.post("/applications", async (req, res) => {
       stageId,
       source: (body.source as typeof applicationsTable.$inferSelect.source) ??
         "portal",
+      position: Number(minPosition) - 1,
     })
     .returning();
 
@@ -226,6 +243,97 @@ router.post("/applications", async (req, res) => {
   res.status(201).json(
     CreateApplicationResponse.parse(
       serializeApplication(app, candidate ?? null, job?.title ?? null),
+    ),
+  );
+});
+
+// Persist manual within-stage ordering of candidate cards. Transactional bulk
+// update; positions aren't uniquely indexed so interim collisions are fine.
+router.post("/jobs/:jobId/applications/reorder", async (req, res) => {
+  const { jobId } = ReorderApplicationsParams.parse(req.params);
+  const body = ReorderApplicationsBody.parse(req.body);
+  const companyId = await companyIdForJob(jobId);
+  const member = await requireMember(req, res, companyId);
+  if (!member) return;
+
+  // Stage must belong to this job (and therefore this company).
+  const [stage] = await db
+    .select({ jobId: stagesTable.jobId })
+    .from(stagesTable)
+    .where(eq(stagesTable.id, body.stageId))
+    .limit(1);
+  if (!stage || stage.jobId !== jobId) {
+    res.status(400).json({ error: "Stage does not belong to this job" });
+    return;
+  }
+
+  const ids = body.applicationIds;
+  if (new Set(ids).size !== ids.length) {
+    res
+      .status(400)
+      .json({ error: "Duplicate application ids in reorder request" });
+    return;
+  }
+
+  if (ids.length > 0) {
+    // Every id must belong to this stage before we write anything.
+    const owned = await db
+      .select({ id: applicationsTable.id })
+      .from(applicationsTable)
+      .where(
+        and(
+          eq(applicationsTable.stageId, body.stageId),
+          inArray(applicationsTable.id, ids),
+        ),
+      );
+    if (owned.length !== ids.length) {
+      res
+        .status(400)
+        .json({ error: "One or more cards do not belong to this stage" });
+      return;
+    }
+
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < ids.length; i++) {
+        await tx
+          .update(applicationsTable)
+          .set({ position: i })
+          .where(
+            and(
+              eq(applicationsTable.id, ids[i]),
+              eq(applicationsTable.stageId, body.stageId),
+            ),
+          );
+      }
+    });
+  }
+
+  const rows = await db
+    .select({
+      app: applicationsTable,
+      candidate: candidatesTable,
+      jobTitle: jobsTable.title,
+    })
+    .from(applicationsTable)
+    .innerJoin(
+      candidatesTable,
+      eq(applicationsTable.candidateId, candidatesTable.id),
+    )
+    .innerJoin(jobsTable, eq(applicationsTable.jobId, jobsTable.id))
+    .where(
+      and(
+        eq(applicationsTable.stageId, body.stageId),
+        isNull(candidatesTable.archivedAt),
+      ),
+    )
+    .orderBy(
+      sql`${applicationsTable.position} ASC`,
+      sql`${applicationsTable.appliedAt} DESC`,
+    );
+
+  res.json(
+    ReorderApplicationsResponse.parse(
+      rows.map((r) => serializeApplication(r.app, r.candidate, r.jobTitle)),
     ),
   );
 });
@@ -276,6 +384,7 @@ router.get("/applications/:applicationId", async (req, res) => {
       aiBreakdown: row.app.aiBreakdown ?? null,
       screeningFlag: row.app.screeningFlag ?? null,
       appliedAt: iso(row.app.appliedAt),
+      position: row.app.position,
       candidate: serializeCandidate(row.candidate),
       job: {
         id: row.job.id,
@@ -287,6 +396,7 @@ router.get("/applications/:applicationId", async (req, res) => {
         description: row.job.description,
         requirements: row.job.requirements,
         status: row.job.status,
+        position: row.job.position,
         candidateCount: 0,
         createdAt: iso(row.job.createdAt),
       },
@@ -319,11 +429,13 @@ router.patch("/applications/:applicationId", async (req, res) => {
     return;
   }
 
-  if (body.stageId !== undefined && body.stageId !== prev.stageId) {
+  const movingStage =
+    body.stageId !== undefined && body.stageId !== prev.stageId;
+  if (movingStage) {
     const [stage] = await db
       .select({ jobId: stagesTable.jobId })
       .from(stagesTable)
-      .where(eq(stagesTable.id, body.stageId))
+      .where(eq(stagesTable.id, body.stageId!))
       .limit(1);
     if (!stage || stage.jobId !== prev.jobId) {
       res.status(400).json({ error: "Stage does not belong to this job" });
@@ -331,10 +443,24 @@ router.patch("/applications/:applicationId", async (req, res) => {
     }
   }
 
+  // When a card moves to a different stage, drop it at the top of the target
+  // stage so it doesn't inherit a stale position from its old column.
+  let newPosition: number | undefined;
+  if (movingStage) {
+    const [{ minPosition }] = await db
+      .select({
+        minPosition: sql<number>`COALESCE(MIN(${applicationsTable.position}), 0)`,
+      })
+      .from(applicationsTable)
+      .where(eq(applicationsTable.stageId, body.stageId!));
+    newPosition = Number(minPosition) - 1;
+  }
+
   const [app] = await db
     .update(applicationsTable)
     .set({
       ...(body.stageId !== undefined ? { stageId: body.stageId } : {}),
+      ...(newPosition !== undefined ? { position: newPosition } : {}),
       ...(body.status !== undefined
         ? { status: body.status as typeof applicationsTable.$inferSelect.status }
         : {}),

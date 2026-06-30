@@ -30,6 +30,8 @@ export interface Application {
      */
   screeningFlag?: string | null;
   appliedAt: string;
+  /** Manual ordering position within the stage */
+  position?: number;
   candidate?: Candidate | null;
   /** @nullable */
   jobTitle?: string | null;

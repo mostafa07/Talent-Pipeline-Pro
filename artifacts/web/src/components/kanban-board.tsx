@@ -43,11 +43,65 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  GripVertical,
+  Pencil,
+  Plus,
+  Trash2,
+  ArrowUpDown,
+  SlidersHorizontal,
+} from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocation } from "wouter";
 
 export type GroupByField = "none" | "source" | "status";
+
+export type ApplicationSort =
+  | "manual"
+  | "applied_newest"
+  | "applied_oldest"
+  | "ai_score"
+  | "name"
+  | "rating";
+
+const APP_SORT_LABELS: Record<ApplicationSort, string> = {
+  manual: "Manual order",
+  applied_newest: "Newest applied",
+  applied_oldest: "Oldest applied",
+  ai_score: "AI score",
+  name: "Name (A-Z)",
+  rating: "Rating",
+};
+
+export type CardFieldKey =
+  | "source"
+  | "appliedTime"
+  | "aiScore"
+  | "screeningFlag";
+
+const CARD_FIELDS: { key: CardFieldKey; label: string }[] = [
+  { key: "source", label: "Source" },
+  { key: "appliedTime", label: "Applied time" },
+  { key: "aiScore", label: "AI score" },
+  { key: "screeningFlag", label: "Screening flag" },
+];
+
+type CardFields = Record<CardFieldKey, boolean>;
+
+const DEFAULT_CARD_FIELDS: CardFields = {
+  source: true,
+  appliedTime: true,
+  aiScore: true,
+  screeningFlag: true,
+};
 
 export type StageEdit = {
   name?: string;
@@ -64,7 +118,60 @@ type KanbanBoardProps = {
   onUpdateStage?: (stageId: number, data: StageEdit) => void;
   onCreateStage?: (data: { name: string; color: string }) => void;
   onDeleteStage?: (stageId: number) => void;
+  // Persists manual within-stage candidate ordering. When omitted, cards can
+  // still be dragged across stages but not manually ordered within one.
+  onReorderApplications?: (stageId: number, orderedIds: number[]) => void;
+  // Scopes localStorage view preferences (sort / card fields / hidden columns)
+  // per job so each board remembers its own layout.
+  prefsKey?: string | number;
 };
+
+function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return { ...fallback, ...(JSON.parse(raw) as Partial<T>) };
+  } catch {
+    return fallback;
+  }
+}
+
+function sortApplications(
+  apps: Application[],
+  sort: ApplicationSort,
+): Application[] {
+  if (sort === "manual") return apps;
+  const arr = [...apps];
+  switch (sort) {
+    case "applied_newest":
+      arr.sort(
+        (a, b) =>
+          new Date(b.appliedAt).getTime() - new Date(a.appliedAt).getTime(),
+      );
+      break;
+    case "applied_oldest":
+      arr.sort(
+        (a, b) =>
+          new Date(a.appliedAt).getTime() - new Date(b.appliedAt).getTime(),
+      );
+      break;
+    case "ai_score":
+      arr.sort((a, b) => (b.aiScore ?? -1) - (a.aiScore ?? -1));
+      break;
+    case "name":
+      arr.sort((a, b) => {
+        const an = `${a.candidate?.firstName ?? ""} ${a.candidate?.lastName ?? ""}`;
+        const bn = `${b.candidate?.firstName ?? ""} ${b.candidate?.lastName ?? ""}`;
+        return an.localeCompare(bn);
+      });
+      break;
+    case "rating":
+      arr.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+      break;
+  }
+  return arr;
+}
 
 const STAGE_COLORS = [
   "#64748b",
@@ -82,11 +189,20 @@ function ApplicationCard({
   application,
   isDragging,
   overlay,
+  fields = DEFAULT_CARD_FIELDS,
 }: {
   application: Application;
   isDragging?: boolean;
   overlay?: boolean;
+  fields?: CardFields;
 }) {
+  const showMetaRow = fields.source || fields.appliedTime;
+  const hasAiScore =
+    application.aiScore !== null && application.aiScore !== undefined;
+  const showSignalRow =
+    (fields.screeningFlag && !!application.screeningFlag) ||
+    (fields.aiScore && hasAiScore);
+
   return (
     <Card
       className={`p-3 cursor-grab active:cursor-grabbing hover:border-primary/50 transition-all duration-200 ${isDragging ? "opacity-40" : ""} ${overlay ? "shadow-lg ring-2 ring-primary rotate-2 scale-[1.03] cursor-grabbing" : "hover:shadow-sm"}`}
@@ -107,30 +223,35 @@ function ApplicationCard({
             {application.candidate?.currentTitle || "No title"}
           </div>
 
-          <div className="flex items-center justify-between mt-2">
-            <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded capitalize text-muted-foreground">
-              {application.source}
-            </span>
-            <span className="text-[10px] text-muted-foreground">
-              {formatDistanceToNow(new Date(application.appliedAt), {
-                addSuffix: true,
-              })}
-            </span>
-          </div>
+          {showMetaRow && (
+            <div className="flex items-center justify-between mt-2 gap-2">
+              {fields.source ? (
+                <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded capitalize text-muted-foreground">
+                  {application.source}
+                </span>
+              ) : (
+                <span />
+              )}
+              {fields.appliedTime && (
+                <span className="text-[10px] text-muted-foreground">
+                  {formatDistanceToNow(new Date(application.appliedAt), {
+                    addSuffix: true,
+                  })}
+                </span>
+              )}
+            </div>
+          )}
 
-          {(application.screeningFlag ||
-            (application.aiScore !== null &&
-              application.aiScore !== undefined)) && (
+          {showSignalRow && (
             <div className="flex items-center gap-1.5 mt-2">
-              {application.screeningFlag && (
+              {fields.screeningFlag && application.screeningFlag && (
                 <ScreeningTag flag={application.screeningFlag} />
               )}
-              {application.aiScore !== null &&
-                application.aiScore !== undefined && (
-                  <span className="text-[10px] font-medium text-primary">
-                    AI {application.aiScore}
-                  </span>
-                )}
+              {fields.aiScore && hasAiScore && (
+                <span className="text-[10px] font-medium text-primary">
+                  AI {application.aiScore}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -156,7 +277,13 @@ function ScreeningTag({ flag }: { flag: string }) {
   );
 }
 
-function SortableApplicationCard({ application }: { application: Application }) {
+function SortableApplicationCard({
+  application,
+  fields,
+}: {
+  application: Application;
+  fields: CardFields;
+}) {
   const [, navigate] = useLocation();
   const {
     attributes,
@@ -186,7 +313,11 @@ function SortableApplicationCard({ application }: { application: Application }) 
       }}
       className="mb-2 last:mb-0"
     >
-      <ApplicationCard application={application} isDragging={isDragging} />
+      <ApplicationCard
+        application={application}
+        isDragging={isDragging}
+        fields={fields}
+      />
     </div>
   );
 }
@@ -368,11 +499,13 @@ function StageColumn({
   applications,
   droppableId,
   isOver,
+  fields,
 }: {
   stage: Stage;
   applications: Application[];
   droppableId: string;
   isOver?: boolean;
+  fields: CardFields;
 }) {
   const { setNodeRef } = useDroppable({
     id: droppableId,
@@ -406,7 +539,11 @@ function StageColumn({
         <SortableContext items={applications.map((a) => `app-${a.id}`)}>
           {applications.length ? (
             applications.map((app) => (
-              <SortableApplicationCard key={app.id} application={app} />
+              <SortableApplicationCard
+                key={app.id}
+                application={app}
+                fields={fields}
+              />
             ))
           ) : (
             <div
@@ -428,6 +565,7 @@ function ManageableStageColumn({
   onUpdateStage,
   onDeleteStage,
   canDelete,
+  fields,
 }: {
   stage: Stage;
   applications: Application[];
@@ -435,6 +573,7 @@ function ManageableStageColumn({
   onUpdateStage: (stageId: number, data: StageEdit) => void;
   onDeleteStage?: (stageId: number) => void;
   canDelete: boolean;
+  fields: CardFields;
 }) {
   const {
     attributes,
@@ -508,7 +647,11 @@ function ManageableStageColumn({
         <SortableContext items={applications.map((a) => `app-${a.id}`)}>
           {applications.length ? (
             applications.map((app) => (
-              <SortableApplicationCard key={app.id} application={app} />
+              <SortableApplicationCard
+                key={app.id}
+                application={app}
+                fields={fields}
+              />
             ))
           ) : (
             <div
@@ -622,10 +765,64 @@ export function KanbanBoard({
   onUpdateStage,
   onCreateStage,
   onDeleteStage,
+  onReorderApplications,
+  prefsKey = "default",
 }: KanbanBoardProps) {
   const [activeApp, setActiveApp] = React.useState<Application | null>(null);
   const [activeStage, setActiveStage] = React.useState<Stage | null>(null);
   const [overId, setOverId] = React.useState<string | null>(null);
+
+  const sortStorageKey = `talentflow_board_candsort_${prefsKey}`;
+  const fieldsStorageKey = `talentflow_board_cardfields_${prefsKey}`;
+  const hiddenStorageKey = `talentflow_board_hiddenstages_${prefsKey}`;
+
+  const [candidateSort, setCandidateSort] = React.useState<ApplicationSort>(
+    () => {
+      if (typeof window === "undefined") return "manual";
+      const raw = window.localStorage.getItem(sortStorageKey);
+      return raw && raw in APP_SORT_LABELS
+        ? (raw as ApplicationSort)
+        : "manual";
+    },
+  );
+  const [cardFields, setCardFields] = React.useState<CardFields>(() =>
+    readJson(fieldsStorageKey, DEFAULT_CARD_FIELDS),
+  );
+  const [hiddenStageIds, setHiddenStageIds] = React.useState<number[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(hiddenStorageKey);
+      return raw ? (JSON.parse(raw) as number[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const updateSort = (value: ApplicationSort) => {
+    setCandidateSort(value);
+    window.localStorage.setItem(sortStorageKey, value);
+  };
+  const toggleCardField = (key: CardFieldKey) => {
+    setCardFields((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      window.localStorage.setItem(fieldsStorageKey, JSON.stringify(next));
+      return next;
+    });
+  };
+  const toggleStageHidden = (stageId: number) => {
+    setHiddenStageIds((prev) => {
+      const next = prev.includes(stageId)
+        ? prev.filter((id) => id !== stageId)
+        : [...prev, stageId];
+      window.localStorage.setItem(hiddenStorageKey, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const visibleStages = useMemo(
+    () => stages.filter((s) => !hiddenStageIds.includes(s.id)),
+    [stages, hiddenStageIds],
+  );
 
   // Stage management (reorder, edit, add, delete) is available in the default,
   // ungrouped board view where each stage appears exactly once.
@@ -635,6 +832,11 @@ export function KanbanBoard({
     !!onUpdateStage &&
     !!onCreateStage &&
     !!onDeleteStage;
+
+  // Manual within-stage reordering only makes sense in the canonical view: no
+  // grouping (each stage rendered once) and manual sort selected.
+  const canReorderCards =
+    groupBy === "none" && candidateSort === "manual" && !!onReorderApplications;
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -734,7 +936,9 @@ export function KanbanBoard({
     }
 
     if (active.data.current?.type === "Application") {
-      const activeApplicationId = active.data.current.application.id;
+      const activeApplication = active.data.current.application as Application;
+      const activeApplicationId = activeApplication.id;
+      const sourceStageId = activeApplication.stageId;
 
       let targetStageId: number | null = null;
 
@@ -744,12 +948,33 @@ export function KanbanBoard({
         targetStageId = over.data.current.application.stageId;
       }
 
-      if (
-        targetStageId &&
-        targetStageId !== active.data.current.application.stageId
-      ) {
+      if (targetStageId == null) return;
+
+      // Cross-stage move: delegate to status change (resets card to top of
+      // target stage server-side).
+      if (targetStageId !== sourceStageId) {
         onMoveApplication(activeApplicationId, targetStageId);
+        return;
       }
+
+      // Same-stage manual reorder.
+      if (
+        !canReorderCards ||
+        !onReorderApplications ||
+        over.data.current?.type !== "Application"
+      ) {
+        return;
+      }
+      const overApplicationId = over.data.current.application.id as number;
+      if (overApplicationId === activeApplicationId) return;
+
+      const stageApps = applications
+        .filter((a) => a.stageId === sourceStageId)
+        .map((a) => a.id);
+      const from = stageApps.indexOf(activeApplicationId);
+      const to = stageApps.indexOf(overApplicationId);
+      if (from === -1 || to === -1) return;
+      onReorderApplications(sourceStageId, arrayMove(stageApps, from, to));
     }
   };
 
@@ -761,6 +986,77 @@ export function KanbanBoard({
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
+      <div className="flex items-center justify-end gap-2 mb-3">
+        <Select
+          value={candidateSort}
+          onValueChange={(v) => updateSort(v as ApplicationSort)}
+        >
+          <SelectTrigger className="w-[170px] h-9">
+            <ArrowUpDown className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(APP_SORT_LABELS) as ApplicationSort[]).map((key) => (
+              <SelectItem key={key} value={key}>
+                {APP_SORT_LABELS[key]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Popover>
+          <PopoverTrigger asChild>
+            <button className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-accent transition-colors">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
+              Customize
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-60">
+            <div className="space-y-3">
+              <div>
+                <div className="text-xs font-semibold text-muted-foreground mb-2">
+                  Card fields
+                </div>
+                <div className="space-y-2">
+                  {CARD_FIELDS.map((f) => (
+                    <label
+                      key={f.key}
+                      className="flex items-center gap-2 text-sm cursor-pointer"
+                    >
+                      <Checkbox
+                        checked={cardFields[f.key]}
+                        onCheckedChange={() => toggleCardField(f.key)}
+                      />
+                      {f.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+              {groupBy === "none" && stages.length > 0 && (
+                <div className="border-t pt-3">
+                  <div className="text-xs font-semibold text-muted-foreground mb-2">
+                    Stage columns
+                  </div>
+                  <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+                    {stages.map((s) => (
+                      <label
+                        key={s.id}
+                        className="flex items-center gap-2 text-sm cursor-pointer"
+                      >
+                        <Checkbox
+                          checked={!hiddenStageIds.includes(s.id)}
+                          onCheckedChange={() => toggleStageHidden(s.id)}
+                        />
+                        <span className="truncate">{s.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+
       <div className="h-full overflow-auto pb-4 custom-scrollbar space-y-6">
         {groups.map((group) => (
           <div key={group.key}>
@@ -777,12 +1073,13 @@ export function KanbanBoard({
             <div className="flex items-start gap-4">
               {canManageStages ? (
                 <SortableContext
-                  items={stages.map((s) => `stagecol-${s.id}`)}
+                  items={visibleStages.map((s) => `stagecol-${s.id}`)}
                   strategy={horizontalListSortingStrategy}
                 >
-                  {stages.map((stage) => {
-                    const stageApps = group.apps.filter(
-                      (a) => a.stageId === stage.id,
+                  {visibleStages.map((stage) => {
+                    const stageApps = sortApplications(
+                      group.apps.filter((a) => a.stageId === stage.id),
+                      candidateSort,
                     );
                     return (
                       <ManageableStageColumn
@@ -797,14 +1094,16 @@ export function KanbanBoard({
                         onUpdateStage={onUpdateStage!}
                         onDeleteStage={onDeleteStage}
                         canDelete={stages.length > 1}
+                        fields={cardFields}
                       />
                     );
                   })}
                 </SortableContext>
               ) : (
-                stages.map((stage) => {
-                  const stageApps = group.apps.filter(
-                    (a) => a.stageId === stage.id,
+                visibleStages.map((stage) => {
+                  const stageApps = sortApplications(
+                    group.apps.filter((a) => a.stageId === stage.id),
+                    candidateSort,
                   );
                   const droppableId =
                     groupBy === "none"
@@ -821,6 +1120,7 @@ export function KanbanBoard({
                         overId === droppableId &&
                         activeApp.stageId !== stage.id
                       }
+                      fields={cardFields}
                     />
                   );
                 })
@@ -841,7 +1141,7 @@ export function KanbanBoard({
         }}
       >
         {activeApp ? (
-          <ApplicationCard application={activeApp} overlay />
+          <ApplicationCard application={activeApp} overlay fields={cardFields} />
         ) : activeStage ? (
           <div className="flex flex-col rounded-xl border w-[300px] bg-card shadow-lg ring-2 ring-primary rotate-1">
             <div className="p-3 border-b border-border/50 flex items-center gap-2">

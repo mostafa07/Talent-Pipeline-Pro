@@ -24,6 +24,7 @@ import type {
   Application,
   ApplicationDetail,
   ApplicationInput,
+  ApplicationReorderInput,
   ApplicationUpdate,
   AuthUserEnvelope,
   BeginBrowserLoginParams,
@@ -72,6 +73,7 @@ import type {
   JobDraft,
   JobGenerateInput,
   JobInput,
+  JobReorderInput,
   JobUpdate,
   LeaderboardEntry,
   ListCandidateJobsParams,
@@ -1493,6 +1495,76 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateJobMutationOptions(options));
+    }
+
+export const getReorderJobsUrl = () => {
+
+
+
+
+  return `/api/jobs/reorder`
+}
+
+/**
+ * @summary Persist manual ordering of jobs within a company
+ */
+export const reorderJobs = async (jobReorderInput: JobReorderInput, options?: RequestInit): Promise<Job[]> => {
+
+  return customFetch<Job[]>(getReorderJobsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(jobReorderInput)
+  }
+);}
+
+
+
+
+export const getReorderJobsMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderJobs>>, TError,{data: BodyType<JobReorderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderJobs>>, TError,{data: BodyType<JobReorderInput>}, TContext> => {
+
+const mutationKey = ['reorderJobs'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderJobs>>, {data: BodyType<JobReorderInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  reorderJobs(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReorderJobsMutationResult = NonNullable<Awaited<ReturnType<typeof reorderJobs>>>
+    export type ReorderJobsMutationBody = BodyType<JobReorderInput>
+    export type ReorderJobsMutationError = ErrorType<Error>
+
+    /**
+ * @summary Persist manual ordering of jobs within a company
+ */
+export const useReorderJobs = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderJobs>>, TError,{data: BodyType<JobReorderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reorderJobs>>,
+        TError,
+        {data: BodyType<JobReorderInput>},
+        TContext
+      > => {
+      return useMutation(getReorderJobsMutationOptions(options));
     }
 
 export const getGenerateJobDraftUrl = () => {
@@ -3167,6 +3239,77 @@ export function useListJobApplications<TData = Awaited<ReturnType<typeof listJob
 
 
 
+
+export const getReorderApplicationsUrl = (jobId: number,) => {
+
+
+
+
+  return `/api/jobs/${jobId}/applications/reorder`
+}
+
+/**
+ * @summary Persist manual ordering of candidate cards within a stage
+ */
+export const reorderApplications = async (jobId: number,
+    applicationReorderInput: ApplicationReorderInput, options?: RequestInit): Promise<Application[]> => {
+
+  return customFetch<Application[]>(getReorderApplicationsUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(applicationReorderInput)
+  }
+);}
+
+
+
+
+export const getReorderApplicationsMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderApplications>>, TError,{jobId: number;data: BodyType<ApplicationReorderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderApplications>>, TError,{jobId: number;data: BodyType<ApplicationReorderInput>}, TContext> => {
+
+const mutationKey = ['reorderApplications'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderApplications>>, {jobId: number;data: BodyType<ApplicationReorderInput>}> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  reorderApplications(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReorderApplicationsMutationResult = NonNullable<Awaited<ReturnType<typeof reorderApplications>>>
+    export type ReorderApplicationsMutationBody = BodyType<ApplicationReorderInput>
+    export type ReorderApplicationsMutationError = ErrorType<Error>
+
+    /**
+ * @summary Persist manual ordering of candidate cards within a stage
+ */
+export const useReorderApplications = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderApplications>>, TError,{jobId: number;data: BodyType<ApplicationReorderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reorderApplications>>,
+        TError,
+        {jobId: number;data: BodyType<ApplicationReorderInput>},
+        TContext
+      > => {
+      return useMutation(getReorderApplicationsMutationOptions(options));
+    }
 
 export const getCreateApplicationUrl = () => {
 

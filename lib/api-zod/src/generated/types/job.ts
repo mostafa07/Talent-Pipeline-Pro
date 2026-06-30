@@ -25,6 +25,8 @@ export interface Job {
   requirements?: string | null;
   /** open, closed, or draft */
   status: string;
+  /** Manual ordering position within the company */
+  position?: number;
   /** @nullable */
   candidateCount?: number | null;
   createdAt: string;

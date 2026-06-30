@@ -237,6 +237,8 @@ export interface Job {
   requirements?: string | null;
   /** open, closed, or draft */
   status: string;
+  /** Manual ordering position within the company */
+  position?: number;
   /** @nullable */
   candidateCount?: number | null;
   createdAt: string;
@@ -263,6 +265,12 @@ export interface JobUpdate {
   description?: string;
   requirements?: string;
   status?: string;
+}
+
+export interface JobReorderInput {
+  companyId: number;
+  /** Job ids in their new top-to-bottom order */
+  jobIds: number[];
 }
 
 export interface JobGenerateInput {
@@ -423,6 +431,8 @@ export interface Application {
      */
   screeningFlag?: string | null;
   appliedAt: string;
+  /** Manual ordering position within the stage */
+  position?: number;
   candidate?: Candidate | null;
   /** @nullable */
   jobTitle?: string | null;
@@ -541,6 +551,8 @@ export interface ApplicationDetail {
      */
   screeningFlag?: string | null;
   appliedAt: string;
+  /** Manual ordering position within the stage */
+  position?: number;
   candidate?: Candidate | null;
   job?: Job | null;
   stage?: Stage | null;
@@ -558,6 +570,12 @@ export interface ApplicationUpdate {
   status?: string;
   rating?: number;
   source?: string;
+}
+
+export interface ApplicationReorderInput {
+  stageId: number;
+  /** Application ids in their new top-to-bottom order within the stage */
+  applicationIds: number[];
 }
 
 export interface Note {

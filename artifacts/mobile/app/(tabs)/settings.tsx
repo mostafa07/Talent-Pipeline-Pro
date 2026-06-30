@@ -109,6 +109,7 @@ export default function SettingsScreen() {
                         {c.name}
                       </Text>
                       <View style={styles.companyBadges}>
+                        {c.isDemo ? <Badge label="Demo" tone="info" /> : null}
                         {c.role ? <Badge label={titleCase(c.role)} tone={active ? "primary" : "muted"} /> : null}
                         <Badge
                           label={c.plan === "pro" ? "PRO" : "Free"}

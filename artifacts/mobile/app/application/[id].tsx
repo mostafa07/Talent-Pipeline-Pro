@@ -12,6 +12,7 @@ import {
   useCreateFeedback,
   useCreateInterview,
   useCreateNote,
+  useDraftEmail,
   useGetApplication,
   useListEmails,
   useListFeedback,
@@ -19,9 +20,11 @@ import {
   useListNotes,
   useListStages,
   useSendEmail,
+  useSummarizeFeedback,
   useUpdateApplication,
   type EmailMessage,
   type Feedback,
+  type FeedbackSummary,
   type Interview,
   type Note,
   type Stage,
@@ -109,6 +112,8 @@ export default function ApplicationDetailScreen() {
   const [comment, setComment] = useState("");
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummary | null>(null);
+  const [emailDraft, setEmailDraft] = useState<{ subject: string; body: string } | null>(null);
 
   const updateApp = useUpdateApplication();
   const createNote = useCreateNote();
@@ -116,6 +121,8 @@ export default function ApplicationDetailScreen() {
   const createInterview = useCreateInterview();
   const sendEmail = useSendEmail();
   const analyze = useAnalyzeApplication();
+  const summarizeFeedback = useSummarizeFeedback();
+  const draftEmail = useDraftEmail();
 
   function invalidate(keys: Array<readonly unknown[]>) {
     keys.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
@@ -241,6 +248,31 @@ export default function ApplicationDetailScreen() {
     analyze.mutate(
       { applicationId },
       { onSuccess: () => invalidate([getGetApplicationQueryKey(applicationId)]) },
+    );
+  }
+
+  function summarize() {
+    if (summarizeFeedback.isPending) return;
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    summarizeFeedback.mutate(
+      { applicationId },
+      { onSuccess: (data) => setFeedbackSummary(data) },
+    );
+  }
+
+  function handleDraftEmail(kind: "outreach" | "status_change") {
+    if (draftEmail.isPending) return;
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    draftEmail.mutate(
+      { applicationId, data: { kind } },
+      {
+        onSuccess: (data) => {
+          setEmailDraft({ subject: data.subject, body: data.body });
+          setEmailOpen(true);
+        },
+        onError: () =>
+          Alert.alert("Drafting failed", "The AI could not draft an email. Please try again."),
+      },
     );
   }
 
@@ -408,6 +440,69 @@ export default function ApplicationDetailScreen() {
 
         {/* Feedback */}
         <Section title="Feedback" colors={colors}>
+          {feedback.length > 0 || interviews.length > 0 ? (
+            <View
+              style={[
+                styles.summaryCard,
+                { borderColor: colors.primary + "33", backgroundColor: colors.primary + "0D", borderRadius: colors.radius + 2 },
+              ]}
+            >
+              <View style={styles.summaryHead}>
+                <Feather name="zap" size={15} color={colors.primary} />
+                <Text style={[styles.summaryTitle, { color: colors.primary }]}>Feedback Summary</Text>
+              </View>
+              {feedbackSummary ? (
+                <View style={{ gap: 10 }}>
+                  <View style={styles.consensusRow}>
+                    <Text style={[styles.consensusLabel, { color: colors.mutedForeground }]}>Consensus:</Text>
+                    <Text style={[styles.consensusValue, { color: colors.foreground }]}>
+                      {titleCase(feedbackSummary.consensus.replace(/_/g, " "))}
+                    </Text>
+                  </View>
+                  <Text style={[styles.body, { color: colors.foreground }]}>{feedbackSummary.summary}</Text>
+                  {feedbackSummary.themes.length > 0 ? (
+                    <View style={{ gap: 4 }}>
+                      <Text style={[styles.summarySub, { color: colors.foreground }]}>Common themes</Text>
+                      {feedbackSummary.themes.map((t, i) => (
+                        <View key={`th-${i}`} style={styles.bulletRow}>
+                          <View style={[styles.smallBullet, { backgroundColor: colors.mutedForeground }]} />
+                          <Text style={[styles.bulletText, { color: colors.foreground }]}>{t}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  {feedbackSummary.disagreements.length > 0 ? (
+                    <View style={{ gap: 4 }}>
+                      <Text style={[styles.summarySub, { color: colors.warning }]}>Disagreements</Text>
+                      {feedbackSummary.disagreements.map((d, i) => (
+                        <View key={`dg-${i}`} style={styles.bulletRow}>
+                          <View style={[styles.smallBullet, { backgroundColor: colors.warning }]} />
+                          <Text style={[styles.bulletText, { color: colors.foreground }]}>{d}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={[styles.body, { color: colors.mutedForeground }]}>
+                  Synthesize all feedback and interview notes into consensus, themes, and disagreements.
+                </Text>
+              )}
+              <Button
+                label={
+                  summarizeFeedback.isPending
+                    ? "Summarizing..."
+                    : feedbackSummary
+                      ? "Refresh summary"
+                      : "Summarize with AI"
+                }
+                icon="zap"
+                onPress={summarize}
+                loading={summarizeFeedback.isPending}
+                testID="feedback-summarize"
+              />
+            </View>
+          ) : null}
           <View style={[styles.feedbackForm, { borderColor: colors.border, borderRadius: colors.radius + 2 }]}>
             <View style={styles.recRow}>
               {RECOMMENDATIONS.map((r) => {
@@ -546,9 +641,34 @@ export default function ApplicationDetailScreen() {
             label="Compose email"
             icon="mail"
             variant="secondary"
-            onPress={() => setEmailOpen(true)}
+            onPress={() => {
+              setEmailDraft(null);
+              setEmailOpen(true);
+            }}
             testID="email-compose-open"
           />
+          <View style={styles.draftRow}>
+            <Button
+              label="AI Outreach"
+              icon="zap"
+              variant="ghost"
+              onPress={() => handleDraftEmail("outreach")}
+              disabled={draftEmail.isPending}
+              loading={draftEmail.isPending && draftEmail.variables?.data?.kind === "outreach"}
+              style={styles.draftBtn}
+              testID="email-draft-outreach"
+            />
+            <Button
+              label="AI Status Update"
+              icon="zap"
+              variant="ghost"
+              onPress={() => handleDraftEmail("status_change")}
+              disabled={draftEmail.isPending}
+              loading={draftEmail.isPending && draftEmail.variables?.data?.kind === "status_change"}
+              style={styles.draftBtn}
+              testID="email-draft-status"
+            />
+          </View>
           {emails.length === 0 ? (
             <Text style={[styles.empty, { color: colors.mutedForeground }]}>No emails sent yet.</Text>
           ) : (
@@ -633,11 +753,16 @@ export default function ApplicationDetailScreen() {
       />
       <ComposeEmailModal
         visible={emailOpen}
-        onClose={() => setEmailOpen(false)}
+        onClose={() => {
+          setEmailOpen(false);
+          setEmailDraft(null);
+        }}
         onSubmit={submitEmail}
         pending={sendEmail.isPending}
         error={sendEmail.isError}
         defaultTo={app?.candidate?.email ?? null}
+        defaultSubject={emailDraft?.subject ?? ""}
+        defaultBody={emailDraft?.body ?? ""}
       />
     </View>
   );
@@ -822,6 +947,8 @@ function ComposeEmailModal({
   pending,
   error,
   defaultTo,
+  defaultSubject,
+  defaultBody,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -829,6 +956,8 @@ function ComposeEmailModal({
   pending: boolean;
   error: boolean;
   defaultTo: string | null;
+  defaultSubject?: string;
+  defaultBody?: string;
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -837,10 +966,10 @@ function ComposeEmailModal({
 
   React.useEffect(() => {
     if (visible) {
-      setSubject("");
-      setBody("");
+      setSubject(defaultSubject ?? "");
+      setBody(defaultBody ?? "");
     }
-  }, [visible]);
+  }, [visible, defaultSubject, defaultBody]);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="formSheet" onRequestClose={onClose}>
@@ -966,6 +1095,18 @@ const styles = StyleSheet.create({
   time: { fontSize: 12, fontFamily: "Inter_400Regular" },
   body: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 21 },
   feedbackForm: { borderWidth: 1, padding: 14, gap: 12 },
+  summaryCard: { borderWidth: 1, padding: 14, gap: 12 },
+  summaryHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  summaryTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  summarySub: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  consensusRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  consensusLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  consensusValue: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  bulletRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  smallBullet: { width: 5, height: 5, borderRadius: 2.5, marginTop: 7 },
+  bulletText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  draftRow: { flexDirection: "row", gap: 8 },
+  draftBtn: { flex: 1 },
   recRow: { flexDirection: "row", gap: 8 },
   recChip: { flex: 1, paddingVertical: 10, alignItems: "center" },
   recText: { fontSize: 14, fontFamily: "Inter_500Medium" },

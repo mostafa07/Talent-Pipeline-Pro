@@ -1,11 +1,17 @@
 import { Feather } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetBillingQueryKey,
+  getGetCompanyQueryKey,
   getListCompaniesQueryKey,
+  useCreateBillingPortalSession,
+  useCreateCheckoutSession,
+  useGetBilling,
   useUpdateCompany,
   type Company,
 } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
+import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -141,6 +147,10 @@ export default function SettingsScreen() {
           ) : null}
         </View>
 
+        {activeCompanyId ? (
+          <BillingCard companyId={activeCompanyId} isAdmin={isAdmin} />
+        ) : null}
+
         <Button label="Log out" icon="log-out" variant="ghost" onPress={logout} testID="logout-button" />
       </ScrollView>
 
@@ -166,6 +176,127 @@ export default function SettingsScreen() {
           }
         />
       ) : null}
+    </View>
+  );
+}
+
+const PRO_FEATURES = [
+  "Head Hunting AI — source external candidates for any job",
+  "AI ranking of sourced profiles against the role",
+  "One-click import of sourced candidates into your pipeline",
+];
+
+function BillingCard({ companyId, isAdmin }: { companyId: number; isAdmin: boolean }) {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const { data: billing, isLoading } = useGetBilling(companyId, {
+    query: { queryKey: getGetBillingQueryKey(companyId) },
+  });
+  const checkout = useCreateCheckoutSession();
+  const portal = useCreateBillingPortalSession();
+
+  const isPro = billing?.plan === "pro";
+
+  async function openBilling(url: string) {
+    const result = await WebBrowser.openBrowserAsync(url);
+    if (result.type === "cancel" || result.type === "dismiss") {
+      qc.invalidateQueries({ queryKey: getGetBillingQueryKey(companyId) });
+      qc.invalidateQueries({ queryKey: getGetCompanyQueryKey(companyId) });
+      qc.invalidateQueries({ queryKey: getListCompaniesQueryKey() });
+    }
+  }
+
+  function handleUpgrade() {
+    checkout.mutate(
+      { companyId },
+      { onSuccess: (res) => openBilling(res.url) },
+    );
+  }
+
+  function handleManage() {
+    portal.mutate(
+      { companyId },
+      { onSuccess: (res) => openBilling(res.url) },
+    );
+  }
+
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={styles.billingHead}>
+        <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>PLAN &amp; BILLING</Text>
+        <Badge
+          label={isLoading ? "..." : isPro ? "PRO" : "Free"}
+          tone={isPro ? "success" : "muted"}
+        />
+      </View>
+
+      <View
+        style={[
+          styles.billingCard,
+          { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 4 },
+        ]}
+      >
+        <View style={[styles.proBox, { borderColor: colors.border, borderRadius: colors.radius }]}>
+          <View style={styles.proTitleRow}>
+            <Feather name="zap" size={15} color={colors.primary} />
+            <Text style={[styles.proTitle, { color: colors.foreground }]}>TalentFlow PRO</Text>
+          </View>
+          <View style={{ gap: 7, marginTop: 10 }}>
+            {PRO_FEATURES.map((f) => (
+              <View key={f} style={styles.featureRow}>
+                <View style={[styles.bullet, { backgroundColor: colors.primary }]} />
+                <Text style={[styles.featureText, { color: colors.mutedForeground }]}>{f}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {billing && !billing.stripeConfigured ? (
+          <Text style={[styles.billingNote, { color: colors.mutedForeground }]}>
+            Billing is not yet configured for this server. Connect Stripe to enable upgrades.
+          </Text>
+        ) : null}
+
+        {isPro ? (
+          <View style={{ gap: 12 }}>
+            <Text style={[styles.billingNote, { color: colors.mutedForeground }]}>
+              {billing?.cancelAtPeriodEnd
+                ? "Your PRO plan is set to cancel at the end of the billing period."
+                : "Your workspace is on the PRO plan."}
+            </Text>
+            {isAdmin ? (
+              <Button
+                label="Manage subscription"
+                icon="external-link"
+                variant="secondary"
+                onPress={handleManage}
+                loading={portal.isPending}
+                testID="billing-manage"
+              />
+            ) : null}
+          </View>
+        ) : (
+          <View style={{ gap: 12 }}>
+            <Text style={[styles.billingNote, { color: colors.mutedForeground }]}>
+              Upgrade to unlock Head Hunting AI.
+            </Text>
+            {isAdmin ? (
+              <Button
+                label="Upgrade to PRO"
+                icon="zap"
+                onPress={handleUpgrade}
+                disabled={!billing?.stripeConfigured}
+                loading={checkout.isPending}
+                testID="billing-upgrade"
+              />
+            ) : (
+              <Text style={[styles.billingNote, { color: colors.mutedForeground }]}>
+                Ask an admin to upgrade.
+              </Text>
+            )}
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -346,4 +477,13 @@ const styles = StyleSheet.create({
   input: { height: 46, paddingHorizontal: 14, fontSize: 15, fontFamily: "Inter_400Regular" },
   error: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
   companyBadges: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  billingHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  billingCard: { padding: 16, borderWidth: 1, gap: 16 },
+  proBox: { padding: 14, borderWidth: 1 },
+  proTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  proTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  featureRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
+  featureText: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19 },
+  billingNote: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19 },
 });

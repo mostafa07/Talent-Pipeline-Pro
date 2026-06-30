@@ -4,6 +4,7 @@ import {
   getGetCandidateQueryKey,
   useCreateResume,
   useGetCandidate,
+  useParseResume,
   useUpdateCandidate,
   type Application,
   type Candidate,
@@ -38,6 +39,7 @@ import {
   titleCase,
 } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { getApiBaseUrl } from "@/lib/auth";
 
 export default function CandidateDetailScreen() {
   const colors = useColors();
@@ -52,9 +54,29 @@ export default function CandidateDetailScreen() {
   const [docOpen, setDocOpen] = useState(false);
   const updateCandidate = useUpdateCandidate();
   const createResume = useCreateResume();
+  const parseResume = useParseResume();
 
   function invalidate() {
     qc.invalidateQueries({ queryKey: getGetCandidateQueryKey(candidateId) });
+  }
+
+  function openResume(fileUrl: string) {
+    const url = fileUrl.startsWith("/objects/") ? `${getApiBaseUrl()}/api/storage${fileUrl}` : fileUrl;
+    Linking.openURL(url);
+  }
+
+  function handleParse(resumeId: number) {
+    if (parseResume.isPending) return;
+    parseResume.mutate(
+      { candidateId, resumeId },
+      {
+        onSuccess: () => {
+          if (Platform.OS !== "web")
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          invalidate();
+        },
+      },
+    );
   }
 
   if (isLoading) {
@@ -168,27 +190,89 @@ export default function CandidateDetailScreen() {
           {resumes.length === 0 ? (
             <Text style={[styles.empty, { color: colors.mutedForeground }]}>No documents on file.</Text>
           ) : (
-            resumes.map((r) => (
-              <Card
-                key={r.id}
-                onPress={r.fileUrl ? () => Linking.openURL(r.fileUrl!) : undefined}
-              >
-                <View style={styles.appRow}>
-                  <View style={[styles.fileIcon, { backgroundColor: colors.secondary, borderRadius: colors.radius }]}>
-                    <Feather name="file-text" size={18} color={colors.mutedForeground} />
+            resumes.map((r) => {
+              const hasParsed =
+                (r.parsedSkills && r.parsedSkills.length > 0) ||
+                (r.parsedTitles && r.parsedTitles.length > 0) ||
+                (r.parsedEducation && r.parsedEducation.length > 0) ||
+                r.parsedYearsExperience != null;
+              const isParsing = parseResume.isPending && parseResume.variables?.resumeId === r.id;
+              return (
+                <Card key={r.id}>
+                  <View style={styles.appRow}>
+                    <View style={[styles.fileIcon, { backgroundColor: colors.secondary, borderRadius: colors.radius }]}>
+                      <Feather name="file-text" size={18} color={colors.mutedForeground} />
+                    </View>
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={[styles.appTitle, { color: colors.foreground }]} numberOfLines={1}>
+                        {r.fileName}
+                      </Text>
+                      <Text style={[styles.appMeta, { color: colors.mutedForeground }]}>
+                        Version {r.version} · {formatDate(r.createdAt)}
+                      </Text>
+                    </View>
+                    {r.fileUrl ? (
+                      <Pressable
+                        onPress={() => openResume(r.fileUrl!)}
+                        hitSlop={10}
+                        testID={`resume-download-${r.id}`}
+                      >
+                        <Feather name="download" size={18} color={colors.mutedForeground} />
+                      </Pressable>
+                    ) : null}
                   </View>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text style={[styles.appTitle, { color: colors.foreground }]} numberOfLines={1}>
-                      {r.fileName}
+
+                  {hasParsed ? (
+                    <View style={[styles.parsedBox, { borderTopColor: colors.border }]}>
+                      {r.parsedYearsExperience != null ? (
+                        <View style={styles.parsedRow}>
+                          <Feather name="briefcase" size={13} color={colors.mutedForeground} />
+                          <Text style={[styles.parsedYears, { color: colors.foreground }]}>
+                            {r.parsedYearsExperience} yrs experience
+                          </Text>
+                        </View>
+                      ) : null}
+                      {r.parsedTitles && r.parsedTitles.length > 0 ? (
+                        <View style={styles.chips}>
+                          {r.parsedTitles.map((t, i) => (
+                            <Badge key={`t-${i}`} label={t} tone="info" />
+                          ))}
+                        </View>
+                      ) : null}
+                      {r.parsedSkills && r.parsedSkills.length > 0 ? (
+                        <View style={styles.chips}>
+                          {r.parsedSkills.map((s, i) => (
+                            <Badge key={`s-${i}`} label={s} tone="muted" />
+                          ))}
+                        </View>
+                      ) : null}
+                      {r.parsedEducation && r.parsedEducation.length > 0 ? (
+                        <View style={{ gap: 4 }}>
+                          {r.parsedEducation.map((e, i) => (
+                            <View key={`e-${i}`} style={styles.parsedRow}>
+                              <Feather name="book" size={13} color={colors.mutedForeground} />
+                              <Text style={[styles.parsedEdu, { color: colors.mutedForeground }]}>{e}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    onPress={() => handleParse(r.id)}
+                    disabled={parseResume.isPending}
+                    style={[styles.parseBtn, { opacity: parseResume.isPending ? 0.5 : 1 }]}
+                    testID={`resume-parse-${r.id}`}
+                  >
+                    <Feather name="zap" size={14} color={colors.primary} />
+                    <Text style={[styles.parseBtnText, { color: colors.primary }]}>
+                      {isParsing ? "Parsing..." : hasParsed ? "Re-parse with AI" : "Parse with AI"}
                     </Text>
-                    <Text style={[styles.appMeta, { color: colors.mutedForeground }]}>
-                      Version {r.version} · {formatDate(r.createdAt)}
-                    </Text>
-                  </View>
-                  {r.fileUrl ? <Feather name="external-link" size={18} color={colors.mutedForeground} /> : null}
-                </View>
-              </Card>
-            ))
+                  </Pressable>
+                </Card>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -477,6 +561,13 @@ const styles = StyleSheet.create({
   appTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   appMeta: { fontSize: 13, fontFamily: "Inter_400Regular" },
   fileIcon: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
+  parsedBox: { marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+  parsedRow: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  parsedYears: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  parsedEdu: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  parseBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 },
+  parseBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   modal: { flex: 1 },
   modalHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: Platform.OS === "web" ? 24 : 16, paddingBottom: 12 },
   modalTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },

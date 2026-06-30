@@ -1,10 +1,19 @@
 import { Feather } from "@expo/vector-icons";
-import { getListCandidatesQueryKey, useListCandidates, type Candidate } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getListCandidatesQueryKey,
+  useListCandidates,
+  useRestoreCandidate,
+  type Candidate,
+  type ListCandidatesParams,
+} from "@workspace/api-client-react";
+import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   FlatList,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -15,7 +24,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TabHeader } from "@/components/tab-header";
 import {
   Avatar,
-  Card,
+  Badge,
+  Button,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -23,20 +33,63 @@ import {
 import { useColors } from "@/hooks/useColors";
 import { useApp } from "@/lib/app-context";
 
+type CandidateView = "active" | "hired" | "archived";
+
+const VIEWS: { value: CandidateView; label: string }[] = [
+  { value: "active", label: "Active" },
+  { value: "hired", label: "Hired" },
+  { value: "archived", label: "Archived" },
+];
+
 export default function CandidatesScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const qc = useQueryClient();
   const { activeCompanyId, activeCompany } = useApp();
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<CandidateView>("active");
 
-  const params = { companyId: activeCompanyId ?? 0, search: search.trim() || undefined };
+  const params: ListCandidatesParams = {
+    companyId: activeCompanyId ?? 0,
+    search: search.trim() || undefined,
+    ...(view === "archived" ? { archived: true } : {}),
+    ...(view === "hired" ? { status: "hired" as const } : {}),
+  };
   const { data, isLoading, isError, refetch, isRefetching } = useListCandidates(params, {
     query: { enabled: !!activeCompanyId, queryKey: getListCandidatesQueryKey(params) },
   });
 
+  const restoreCandidate = useRestoreCandidate();
+
+  function handleRestore(candidateId: number) {
+    if (!activeCompanyId || restoreCandidate.isPending) return;
+    restoreCandidate.mutate(
+      { candidateId },
+      {
+        onSuccess: () => {
+          if (Platform.OS !== "web")
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          qc.invalidateQueries({
+            queryKey: getListCandidatesQueryKey({ companyId: activeCompanyId, archived: true }),
+          });
+          qc.invalidateQueries({
+            queryKey: getListCandidatesQueryKey({ companyId: activeCompanyId }),
+          });
+        },
+      },
+    );
+  }
+
   const candidates: Candidate[] = data ?? [];
   const bottomPad = (Platform.OS === "web" ? 84 : 64) + insets.bottom + 16;
+
+  function emptyDescription() {
+    if (search) return "Try a different search term.";
+    if (view === "archived") return "No archived candidates.";
+    if (view === "hired") return "No hired candidates yet.";
+    return "There are no candidates in this workspace yet.";
+  }
 
   function renderBody() {
     if (!activeCompanyId) {
@@ -60,18 +113,22 @@ export default function CandidatesScreen() {
         onRefresh={refetch}
         refreshing={isRefetching}
         ListEmptyComponent={
-          <EmptyState
-            icon="users"
-            title="No candidates found"
-            description={
-              search
-                ? "Try a different search term."
-                : "There are no candidates in this workspace yet."
-            }
-          />
+          <EmptyState icon="users" title="No candidates found" description={emptyDescription()} />
         }
         renderItem={({ item }) => (
-          <Card onPress={() => router.push(`/candidate/${item.id}`)} testID={`candidate-${item.id}`}>
+          <Pressable
+            onPress={() => router.push(`/candidate/${item.id}`)}
+            testID={`candidate-${item.id}`}
+            style={({ pressed }) => [
+              styles.cardOuter,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: colors.radius + 4,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
             <View style={styles.row}>
               <Avatar first={item.firstName} last={item.lastName} />
               <View style={styles.info}>
@@ -93,9 +150,25 @@ export default function CandidatesScreen() {
                   </View>
                 ) : null}
               </View>
-              <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+              {view === "archived" ? (
+                <Badge label="Archived" tone="muted" />
+              ) : (
+                <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+              )}
             </View>
-          </Card>
+            {view === "archived" ? (
+              <View style={{ marginTop: 12 }}>
+                <Button
+                  label="Restore"
+                  icon="rotate-ccw"
+                  variant="secondary"
+                  onPress={() => handleRestore(item.id)}
+                  loading={restoreCandidate.isPending && restoreCandidate.variables?.candidateId === item.id}
+                  testID={`candidate-restore-${item.id}`}
+                />
+              </View>
+            ) : null}
+          </Pressable>
         )}
       />
     );
@@ -123,6 +196,34 @@ export default function CandidatesScreen() {
               testID="candidate-search"
             />
           </View>
+          <View style={[styles.segment, { backgroundColor: colors.secondary, borderRadius: colors.radius }]}>
+            {VIEWS.map((v) => {
+              const active = view === v.value;
+              return (
+                <Pressable
+                  key={v.value}
+                  onPress={() => setView(v.value)}
+                  testID={`candidate-view-${v.value}`}
+                  style={[
+                    styles.segmentItem,
+                    {
+                      backgroundColor: active ? colors.card : "transparent",
+                      borderRadius: colors.radius - 2,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: active ? colors.foreground : colors.mutedForeground },
+                    ]}
+                  >
+                    {v.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       ) : null}
 
@@ -133,7 +234,7 @@ export default function CandidatesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  controls: { paddingHorizontal: 16, paddingTop: 14 },
+  controls: { paddingHorizontal: 16, paddingTop: 14, gap: 12 },
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -142,6 +243,10 @@ const styles = StyleSheet.create({
     height: 44,
   },
   searchInput: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
+  segment: { flexDirection: "row", padding: 4, gap: 4 },
+  segmentItem: { flex: 1, alignItems: "center", paddingVertical: 8 },
+  segmentText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  cardOuter: { borderWidth: 1, padding: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   info: { flex: 1, gap: 3 },
   name: { fontSize: 16, fontFamily: "Inter_600SemiBold" },

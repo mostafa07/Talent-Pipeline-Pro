@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   integer,
   pgEnum,
@@ -148,25 +149,33 @@ export const stagesTable = pgTable(
   ],
 );
 
-export const candidatesTable = pgTable("candidates", {
-  id: serial("id").primaryKey(),
-  companyId: integer("company_id")
-    .notNull()
-    .references(() => companiesTable.id, { onDelete: "cascade" }),
-  firstName: varchar("first_name").notNull(),
-  lastName: varchar("last_name").notNull(),
-  email: varchar("email"),
-  phone: varchar("phone"),
-  currentTitle: varchar("current_title"),
-  currentCompany: varchar("current_company"),
-  location: varchar("location"),
-  linkedinUrl: varchar("linkedin_url"),
-  avatarUrl: varchar("avatar_url"),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const candidatesTable = pgTable(
+  "candidates",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companiesTable.id, { onDelete: "cascade" }),
+    firstName: varchar("first_name").notNull(),
+    lastName: varchar("last_name").notNull(),
+    email: varchar("email"),
+    phone: varchar("phone"),
+    currentTitle: varchar("current_title"),
+    currentCompany: varchar("current_company"),
+    location: varchar("location"),
+    linkedinUrl: varchar("linkedin_url"),
+    avatarUrl: varchar("avatar_url"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("candidates_company_email_lower_unique")
+      .on(table.companyId, sql`lower(${table.email})`)
+      .where(sql`${table.email} IS NOT NULL`),
+  ],
+);
 
 export const resumesTable = pgTable("resumes", {
   id: serial("id").primaryKey(),

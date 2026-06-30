@@ -40,6 +40,24 @@ const objectStorageService = new ObjectStorageService();
 
 const router: IRouter = Router();
 
+// Postgres unique_violation, raised when two candidates in the same company
+// would share an email (case-insensitive), enforced by the
+// candidates_company_email_lower_unique index.
+const PG_UNIQUE_VIOLATION = "23505";
+
+function isUniqueViolation(err: unknown): boolean {
+  // Drizzle wraps the driver error in a DrizzleQueryError, so the pg error
+  // (which carries the SQLSTATE code) may sit on the cause chain.
+  let current: unknown = err;
+  while (typeof current === "object" && current !== null) {
+    if ((current as { code?: unknown }).code === PG_UNIQUE_VIOLATION) {
+      return true;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 function serializeCandidate(c: typeof candidatesTable.$inferSelect) {
   return {
     id: c.id,
@@ -119,21 +137,41 @@ router.post("/candidates", async (req, res) => {
     }
   }
 
-  const [candidate] = await db
-    .insert(candidatesTable)
-    .values({
-      companyId: body.companyId,
-      firstName: body.firstName,
-      lastName: body.lastName,
-      email: body.email,
-      phone: body.phone,
-      currentTitle: body.currentTitle,
-      currentCompany: body.currentCompany,
-      location: body.location,
-      linkedinUrl: body.linkedinUrl,
-      avatarUrl: body.avatarUrl,
-    })
-    .returning();
+  let candidate;
+  try {
+    [candidate] = await db
+      .insert(candidatesTable)
+      .values({
+        companyId: body.companyId,
+        firstName: body.firstName,
+        lastName: body.lastName,
+        email: body.email,
+        phone: body.phone,
+        currentTitle: body.currentTitle,
+        currentCompany: body.currentCompany,
+        location: body.location,
+        linkedinUrl: body.linkedinUrl,
+        avatarUrl: body.avatarUrl,
+      })
+      .returning();
+  } catch (err) {
+    // The DB constraint closes the check-then-insert race: a concurrent create
+    // may have won between the lookup above and this insert.
+    if (body.email && isUniqueViolation(err)) {
+      const existing = await findCandidateByEmail(body.companyId, body.email);
+      res.status(409).json({
+        error: `A candidate with the email "${body.email}" already exists in this workspace${existing ? `: ${existing.firstName} ${existing.lastName}` : ""}.`,
+        ...(existing
+          ? {
+              existingCandidateId: existing.id,
+              existingCandidateName: `${existing.firstName} ${existing.lastName}`,
+            }
+          : {}),
+      });
+      return;
+    }
+    throw err;
+  }
 
   res
     .status(201)
@@ -217,27 +255,50 @@ router.patch("/candidates/:candidateId", async (req, res) => {
     }
   }
 
-  const [candidate] = await db
-    .update(candidatesTable)
-    .set({
-      ...(body.firstName !== undefined ? { firstName: body.firstName } : {}),
-      ...(body.lastName !== undefined ? { lastName: body.lastName } : {}),
-      ...(body.email !== undefined ? { email: body.email } : {}),
-      ...(body.phone !== undefined ? { phone: body.phone } : {}),
-      ...(body.currentTitle !== undefined
-        ? { currentTitle: body.currentTitle }
-        : {}),
-      ...(body.currentCompany !== undefined
-        ? { currentCompany: body.currentCompany }
-        : {}),
-      ...(body.location !== undefined ? { location: body.location } : {}),
-      ...(body.linkedinUrl !== undefined
-        ? { linkedinUrl: body.linkedinUrl }
-        : {}),
-      ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
-    })
-    .where(eq(candidatesTable.id, candidateId))
-    .returning();
+  let candidate;
+  try {
+    [candidate] = await db
+      .update(candidatesTable)
+      .set({
+        ...(body.firstName !== undefined ? { firstName: body.firstName } : {}),
+        ...(body.lastName !== undefined ? { lastName: body.lastName } : {}),
+        ...(body.email !== undefined ? { email: body.email } : {}),
+        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.currentTitle !== undefined
+          ? { currentTitle: body.currentTitle }
+          : {}),
+        ...(body.currentCompany !== undefined
+          ? { currentCompany: body.currentCompany }
+          : {}),
+        ...(body.location !== undefined ? { location: body.location } : {}),
+        ...(body.linkedinUrl !== undefined
+          ? { linkedinUrl: body.linkedinUrl }
+          : {}),
+        ...(body.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
+      })
+      .where(eq(candidatesTable.id, candidateId))
+      .returning();
+  } catch (err) {
+    // The DB constraint closes the check-then-update race for concurrent edits.
+    if (body.email && companyId && isUniqueViolation(err)) {
+      const existing = await findCandidateByEmail(
+        companyId,
+        body.email,
+        candidateId,
+      );
+      res.status(409).json({
+        error: `A candidate with the email "${body.email}" already exists in this workspace${existing ? `: ${existing.firstName} ${existing.lastName}` : ""}.`,
+        ...(existing
+          ? {
+              existingCandidateId: existing.id,
+              existingCandidateName: `${existing.firstName} ${existing.lastName}`,
+            }
+          : {}),
+      });
+      return;
+    }
+    throw err;
+  }
 
   res.json(UpdateCandidateResponse.parse(serializeCandidate(candidate)));
 });

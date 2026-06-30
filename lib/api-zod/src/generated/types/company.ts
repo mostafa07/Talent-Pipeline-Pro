@@ -22,5 +22,7 @@ export interface Company {
   role?: string | null;
   /** Workspace subscription plan — "free" or "pro" */
   plan?: string;
+  /** Whether this is the shared demo workspace available to every signed-in user */
+  isDemo?: boolean;
   createdAt: string;
 }

@@ -1758,6 +1758,9 @@ components:
         plan:
           type: string
           description: Workspace subscription plan — "free" or "pro"
+        isDemo:
+          type: boolean
+          description: Whether this is the shared demo workspace available to every signed-in user
         createdAt:
           type: string
     CompanyInput:

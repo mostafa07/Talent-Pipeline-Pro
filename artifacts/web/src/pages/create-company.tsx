@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { useCreateCompany } from "@workspace/api-client-react";
 import { useAppContext } from "@/lib/context";
 import { useToast } from "@/hooks/use-toast";
@@ -10,7 +11,7 @@ export default function CreateCompany() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const createCompany = useCreateCompany();
-  const { setCompanyId } = useAppContext();
+  const { setCompanyId, hasCompanies } = useAppContext();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
@@ -46,6 +47,16 @@ export default function CreateCompany() {
   return (
     <div className="flex h-screen items-center justify-center bg-background">
       <div className="w-full max-w-md p-8 border rounded-lg shadow-sm bg-card">
+        {hasCompanies && (
+          <button
+            type="button"
+            onClick={() => setLocation("/")}
+            className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to workspace
+          </button>
+        )}
         <h1 className="text-2xl font-bold mb-6 text-center">Create your workspace</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

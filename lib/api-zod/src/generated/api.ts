@@ -113,6 +113,7 @@ export const ListCompaniesResponseItem = zod.object({
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
   "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
+  "isDemo": zod.boolean().optional().describe('Whether this is the shared demo workspace available to every signed-in user'),
   "createdAt": zod.string()
 })
 export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
@@ -139,6 +140,7 @@ export const CreateCompanyResponse = zod.object({
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
   "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
+  "isDemo": zod.boolean().optional().describe('Whether this is the shared demo workspace available to every signed-in user'),
   "createdAt": zod.string()
 })
 
@@ -155,6 +157,7 @@ export const GetCompanyResponse = zod.object({
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
   "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
+  "isDemo": zod.boolean().optional().describe('Whether this is the shared demo workspace available to every signed-in user'),
   "createdAt": zod.string()
 })
 
@@ -181,6 +184,7 @@ export const UpdateCompanyResponse = zod.object({
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
   "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
+  "isDemo": zod.boolean().optional().describe('Whether this is the shared demo workspace available to every signed-in user'),
   "createdAt": zod.string()
 })
 

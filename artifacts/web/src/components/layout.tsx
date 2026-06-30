@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useAppContext } from "@/lib/context";
 import { useListCompanies, getListCompaniesQueryKey } from "@workspace/api-client-react";
-import { LayoutDashboard, Briefcase, Users, UsersRound, Settings, LogOut, ChevronsUpDown, Check } from "lucide-react";
+import { LayoutDashboard, Briefcase, Users, UsersRound, Settings, LogOut, ChevronsUpDown, Check, Plus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -70,6 +70,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   {c.id === companyId && <Check className="w-4 h-4 text-primary" />}
                 </DropdownMenuItem>
               ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild className="cursor-pointer gap-2">
+                <Link href="/create-company">
+                  <div className="w-5 h-5 rounded bg-muted text-muted-foreground flex items-center justify-center flex-shrink-0">
+                    <Plus className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="truncate flex-1">Create workspace</span>
+                </Link>
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

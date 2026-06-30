@@ -90,6 +90,7 @@ router.get("/companies", async (req, res) => {
     plan: c.plan,
     // Everyone gets full edit access in the demo regardless of stored role.
     role: c.isDemo === 1 ? "admin" : roleByCompany.get(c.id) ?? null,
+    isDemo: c.isDemo === 1,
     createdAt: iso(c.createdAt),
   }));
   res.json(ListCompaniesResponse.parse(data));
@@ -125,6 +126,7 @@ router.post("/companies", async (req, res) => {
       logoUrl: company.logoUrl,
       plan: company.plan,
       role: "admin",
+      isDemo: company.isDemo === 1,
       createdAt: iso(company.createdAt),
     }),
   );
@@ -154,6 +156,7 @@ router.get("/companies/:companyId", async (req, res) => {
       logoUrl: company.logoUrl,
       plan: company.plan,
       role: member.role,
+      isDemo: company.isDemo === 1,
       createdAt: iso(company.createdAt),
     }),
   );
@@ -189,6 +192,7 @@ router.patch("/companies/:companyId", async (req, res) => {
       logoUrl: company.logoUrl,
       plan: company.plan,
       role: member.role,
+      isDemo: company.isDemo === 1,
       createdAt: iso(company.createdAt),
     }),
   );

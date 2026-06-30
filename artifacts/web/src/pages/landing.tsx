@@ -13,7 +13,10 @@ import {
   ArrowRight,
   Check,
   Quote,
+  PlayCircle,
 } from "lucide-react";
+
+const JOIN_DEMO_KEY = "talentflow_join_demo";
 
 function Logo() {
   return (
@@ -139,6 +142,11 @@ const plans = [
 export default function Landing() {
   const { login } = useAuth();
 
+  const joinDemo = () => {
+    localStorage.setItem(JOIN_DEMO_KEY, "1");
+    login();
+  };
+
   return (
     <div className="min-h-screen w-full bg-background text-foreground">
       {/* Nav */}
@@ -186,11 +194,14 @@ export default function Landing() {
                 Get started
                 <ArrowRight className="w-4 h-4" />
               </Button>
-              <Button size="lg" variant="outline" onClick={login} className="w-full sm:w-auto">
-                Log in
+              <Button size="lg" variant="outline" onClick={joinDemo} className="gap-1.5 w-full sm:w-auto">
+                <PlayCircle className="w-4 h-4" />
+                Explore the live demo
               </Button>
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">No credit card required to get started.</p>
+            <p className="mt-4 text-sm text-muted-foreground">
+              No credit card required. Jump into a fully populated demo workspace in one click.
+            </p>
           </div>
         </section>
 
@@ -389,8 +400,9 @@ export default function Landing() {
                   Get started
                   <ArrowRight className="w-4 h-4" />
                 </Button>
-                <Button size="lg" variant="outline" onClick={login} className="w-full sm:w-auto">
-                  Log in
+                <Button size="lg" variant="outline" onClick={joinDemo} className="gap-1.5 w-full sm:w-auto">
+                  <PlayCircle className="w-4 h-4" />
+                  Explore the live demo
                 </Button>
               </div>
             </div>

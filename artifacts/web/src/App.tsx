@@ -25,27 +25,26 @@ const queryClient = new QueryClient();
 function Router() {
   const [location] = useLocation();
   const { isAuthenticated, isLoading } = useAuth();
-  const { companyId } = useAppContext();
+  const { companyId, companiesLoaded, hasCompanies } = useAppContext();
 
   if (location.startsWith("/portal")) return <CandidatePortal />;
 
   if (isLoading) return null;
   if (!isAuthenticated) return <Landing />;
-  
-  // Wait for company ID to load
-  if (companyId === undefined) return null;
-  
-  // If we fetched companies and none exist, create one
-  if (companyId === null) {
-    return (
-      <Switch>
-        <Route path="/create-company" component={CreateCompany} />
-        <Route>
-          <CreateCompany />
-        </Route>
-      </Switch>
-    );
-  }
+
+  // Explicit create-workspace route, always reachable when signed in (e.g. from
+  // the company switcher) now that everyone has at least the shared demo.
+  if (location === "/create-company") return <CreateCompany />;
+
+  // Wait for the company list before deciding where to land.
+  if (!companiesLoaded) return null;
+
+  // Genuinely no workspaces available (e.g. no demo configured) — let the user
+  // create one. With the shared demo present this no longer triggers on its own.
+  if (!hasCompanies) return <CreateCompany />;
+
+  // Companies exist but the active one is still resolving — avoid a flash.
+  if (companyId === null) return null;
 
   return (
     <AppLayout>

@@ -55,7 +55,7 @@ Run/restart apps via Replit workflows (`artifacts/api-server: API Server`, `arti
 
 - Do NOT run `pnpm dev` at the workspace root; use workflows. Verify with `typecheck`, not `build`.
 - After editing routes, restart the `artifacts/api-server: API Server` workflow — dev mode builds on start, so stale builds serve old code.
-- Email sending is currently mocked: rows are inserted into the `emails` table with status `sent` but nothing is actually delivered. Real delivery requires a provider (e.g. SendGrid) and the user's account/credentials.
+- Email delivery is real via the Gmail integration: `artifacts/api-server/src/lib/email.ts` (`sendCandidateEmail`) fetches the Gmail OAuth token from the Replit connectors proxy and calls the Gmail REST API. Both manual and auto status-change emails attempt real delivery; the `emails` row records `status` (`sent`/`failed`) and an `error` reason on failure. If the Gmail integration is not connected, sends are recorded as `failed` with a clear reason instead of silently succeeding. Emails are sent from the connected Gmail account.
 - After changing `lib/*`, run `pnpm run typecheck:libs` before leaf artifact checks.
 
 ## User preferences

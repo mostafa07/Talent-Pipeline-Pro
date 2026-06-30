@@ -265,6 +265,7 @@ export const emailsTable = pgTable("emails", {
   type: emailTypeEnum("type").notNull().default("manual"),
   status: emailStatusEnum("status").notNull().default("sent"),
   toEmail: varchar("to_email").notNull(),
+  error: text("error"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

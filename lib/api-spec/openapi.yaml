@@ -2165,6 +2165,9 @@ components:
           description: sent, failed, queued
         toEmail:
           type: ["string", "null"]
+        error:
+          type: ["string", "null"]
+          description: Delivery failure reason when status is failed
         createdAt:
           type: string
     EmailInput:

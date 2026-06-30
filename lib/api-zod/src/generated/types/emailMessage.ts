@@ -17,5 +17,10 @@ export interface EmailMessage {
   status: string;
   /** @nullable */
   toEmail?: string | null;
+  /**
+     * Delivery failure reason when status is failed
+     * @nullable
+     */
+  error?: string | null;
   createdAt: string;
 }

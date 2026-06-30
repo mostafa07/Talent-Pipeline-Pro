@@ -305,13 +305,21 @@ export default function ApplicationDetail() {
         data: { subject: emailForm.subject, body: emailForm.body },
       },
       {
-        onSuccess: () => {
+        onSuccess: (email) => {
           setEmailForm({ subject: "", body: "" });
           setEmailOpen(false);
           queryClient.invalidateQueries({
             queryKey: getListEmailsQueryKey(id),
           });
-          toast({ title: "Email sent." });
+          if (email.status === "failed") {
+            toast({
+              title: "Email could not be delivered.",
+              description: email.error ?? undefined,
+              variant: "destructive",
+            });
+          } else {
+            toast({ title: "Email sent." });
+          }
         },
         onError: () =>
           toast({
@@ -738,6 +746,13 @@ export default function ApplicationDetail() {
                           </div>
                           <div className="flex items-center gap-2 flex-shrink-0">
                             <span className={`text-xs px-2 py-0.5 rounded capitalize ${
+                              email.status === 'failed' ? 'bg-red-100 text-red-700' :
+                              email.status === 'queued' ? 'bg-amber-100 text-amber-700' :
+                              'bg-green-100 text-green-700'
+                            }`}>
+                              {email.status}
+                            </span>
+                            <span className={`text-xs px-2 py-0.5 rounded capitalize ${
                               email.type === 'manual' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
                             }`}>
                               {email.type.replace('_', ' ')}
@@ -745,6 +760,9 @@ export default function ApplicationDetail() {
                             <span className="text-xs text-muted-foreground">{format(new Date(email.createdAt), "MMM d")}</span>
                           </div>
                         </div>
+                        {email.status === 'failed' && email.error && (
+                          <p className="text-xs text-red-600 mb-2">Delivery failed: {email.error}</p>
+                        )}
                         <p className="text-sm whitespace-pre-wrap text-muted-foreground">{email.body}</p>
                       </CardContent>
                     </Card>

@@ -58,6 +58,7 @@ import {
   iso,
   requireMember,
 } from "../lib/ats";
+import { sendCandidateEmail } from "../lib/email";
 
 const router: IRouter = Router();
 
@@ -352,13 +353,21 @@ router.patch("/applications/:applicationId", async (req, res) => {
         actorId: member.userId,
       });
       if (candidate.email) {
+        const subject = `Update on your application for ${job.title}`;
+        const emailBody = `Hello ${candidate.firstName},\n\nYour application for ${job.title} has progressed to the "${stage.name}" stage. We will be in touch with next steps.\n\nBest regards,\nThe Hiring Team`;
+        const delivery = await sendCandidateEmail({
+          to: candidate.email,
+          subject,
+          body: emailBody,
+        });
         await db.insert(emailsTable).values({
           applicationId,
-          subject: `Update on your application for ${job.title}`,
-          body: `Hello ${candidate.firstName},\n\nYour application for ${job.title} has progressed to the "${stage.name}" stage. We will be in touch with next steps.\n\nBest regards,\nThe Hiring Team`,
+          subject,
+          body: emailBody,
           type: "status_change",
-          status: "sent",
+          status: delivery.ok ? "sent" : "failed",
           toEmail: candidate.email,
+          error: delivery.ok ? null : delivery.error,
         });
       }
     }
@@ -723,6 +732,7 @@ function serializeEmail(e: typeof emailsTable.$inferSelect) {
     type: e.type,
     status: e.status,
     toEmail: e.toEmail,
+    error: e.error,
     createdAt: iso(e.createdAt),
   };
 }
@@ -759,6 +769,12 @@ router.post("/applications/:applicationId/emails", async (req, res) => {
     return;
   }
 
+  const delivery = await sendCandidateEmail({
+    to: row.candidate.email,
+    subject: body.subject,
+    body: body.body,
+  });
+
   const [email] = await db
     .insert(emailsTable)
     .values({
@@ -766,17 +782,20 @@ router.post("/applications/:applicationId/emails", async (req, res) => {
       subject: body.subject,
       body: body.body,
       type: "manual",
-      status: "sent",
+      status: delivery.ok ? "sent" : "failed",
       toEmail: row.candidate.email,
+      error: delivery.ok ? null : delivery.error,
     })
     .returning();
 
-  await db.insert(activityTable).values({
-    companyId: row.job.companyId,
-    type: "email_sent",
-    message: `Email sent to ${row.candidate.firstName} ${row.candidate.lastName}`,
-    actorId: member.userId,
-  });
+  if (delivery.ok) {
+    await db.insert(activityTable).values({
+      companyId: row.job.companyId,
+      type: "email_sent",
+      message: `Email sent to ${row.candidate.firstName} ${row.candidate.lastName}`,
+      actorId: member.userId,
+    });
+  }
 
   res.status(201).json(SendEmailResponse.parse(serializeEmail(email)));
 });

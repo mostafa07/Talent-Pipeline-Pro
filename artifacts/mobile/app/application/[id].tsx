@@ -216,11 +216,21 @@ export default function ApplicationDetailScreen() {
     sendEmail.mutate(
       { applicationId, data: { subject, body } },
       {
-        onSuccess: () => {
+        onSuccess: (email) => {
           if (Platform.OS !== "web")
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Haptics.notificationAsync(
+              email.status === "failed"
+                ? Haptics.NotificationFeedbackType.Error
+                : Haptics.NotificationFeedbackType.Success,
+            );
           setEmailOpen(false);
           invalidate([getListEmailsQueryKey(applicationId)]);
+          if (email.status === "failed") {
+            Alert.alert(
+              "Email could not be delivered",
+              email.error ?? "The email provider rejected the message.",
+            );
+          }
         },
       },
     );
@@ -548,12 +558,35 @@ export default function ApplicationDetailScreen() {
                   <Text style={[styles.author, { color: colors.foreground }]} numberOfLines={1}>
                     {em.subject}
                   </Text>
-                  <Badge
-                    label={em.type === "status_change" ? "Auto" : "Manual"}
-                    tone={em.type === "status_change" ? "info" : "muted"}
-                  />
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    <Badge
+                      label={
+                        em.status === "failed"
+                          ? "Failed"
+                          : em.status === "queued"
+                            ? "Queued"
+                            : "Sent"
+                      }
+                      tone={
+                        em.status === "failed"
+                          ? "destructive"
+                          : em.status === "queued"
+                            ? "warning"
+                            : "success"
+                      }
+                    />
+                    <Badge
+                      label={em.type === "status_change" ? "Auto" : "Manual"}
+                      tone={em.type === "status_change" ? "info" : "muted"}
+                    />
+                  </View>
                 </View>
                 <Text style={[styles.body, { color: colors.foreground, marginTop: 4 }]}>{em.body}</Text>
+                {em.status === "failed" && em.error ? (
+                  <Text style={[styles.body, { color: colors.destructive, marginTop: 4 }]}>
+                    Delivery failed: {em.error}
+                  </Text>
+                ) : null}
                 <Text style={[styles.time, { color: colors.mutedForeground, marginTop: 6 }]}>
                   {[em.toEmail, relativeTime(em.createdAt)].filter(Boolean).join(" · ")}
                 </Text>

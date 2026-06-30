@@ -1152,6 +1152,7 @@ export const ListEmailsResponseItem = zod.object({
   "type": zod.string().describe('manual or status_change'),
   "status": zod.string().describe('sent, failed, queued'),
   "toEmail": zod.string().nullish(),
+  "error": zod.string().nullish().describe('Delivery failure reason when status is failed'),
   "createdAt": zod.string()
 })
 export const ListEmailsResponse = zod.array(ListEmailsResponseItem)
@@ -1181,6 +1182,7 @@ export const SendEmailResponse = zod.object({
   "type": zod.string().describe('manual or status_change'),
   "status": zod.string().describe('sent, failed, queued'),
   "toEmail": zod.string().nullish(),
+  "error": zod.string().nullish().describe('Delivery failure reason when status is failed'),
   "createdAt": zod.string()
 })
 

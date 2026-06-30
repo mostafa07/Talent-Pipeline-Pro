@@ -6,7 +6,7 @@ import {
   candidatesTable,
   applicationsTable,
 } from "@workspace/db";
-import { and, eq, ilike } from "drizzle-orm";
+import { and, eq, ilike, ne } from "drizzle-orm";
 
 export function iso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
@@ -60,6 +60,7 @@ export async function requireMember(
 export async function findCandidateByEmail(
   companyId: number,
   email: string | null | undefined,
+  excludeCandidateId?: number,
 ): Promise<{
   id: number;
   firstName: string;
@@ -78,6 +79,9 @@ export async function findCandidateByEmail(
       and(
         eq(candidatesTable.companyId, companyId),
         ilike(candidatesTable.email, trimmed),
+        excludeCandidateId !== undefined
+          ? ne(candidatesTable.id, excludeCandidateId)
+          : undefined,
       ),
     )
     .limit(1);

@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 
 export default function CandidateDetail() {
   const { id: idStr } = useParams();
@@ -116,8 +117,40 @@ export default function CandidateDetail() {
           setEditOpen(false);
           toast({ title: "Profile updated." });
         },
-        onError: () =>
-          toast({ title: "Failed to update profile.", variant: "destructive" }),
+        onError: (error) => {
+          const apiError = error as {
+            status?: number;
+            data?: {
+              error?: string;
+              existingCandidateId?: number;
+              existingCandidateName?: string;
+            };
+          };
+          if (apiError?.status === 409) {
+            const existingId = apiError.data?.existingCandidateId;
+            toast({
+              title: "Duplicate candidate",
+              description:
+                apiError.data?.error ??
+                "A candidate with this email already exists in this workspace.",
+              variant: "destructive",
+              action:
+                existingId && existingId !== id ? (
+                  <ToastAction
+                    altText="View existing candidate"
+                    onClick={() => {
+                      setEditOpen(false);
+                      navigate(`/candidates/${existingId}`);
+                    }}
+                  >
+                    View
+                  </ToastAction>
+                ) : undefined,
+            });
+            return;
+          }
+          toast({ title: "Failed to update profile.", variant: "destructive" });
+        },
       },
     );
   };

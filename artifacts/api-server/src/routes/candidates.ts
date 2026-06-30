@@ -197,6 +197,22 @@ router.patch("/candidates/:candidateId", async (req, res) => {
   if (!member) return;
   const body = UpdateCandidateBody.parse(req.body);
 
+  if (body.email && companyId) {
+    const existing = await findCandidateByEmail(
+      companyId,
+      body.email,
+      candidateId,
+    );
+    if (existing) {
+      res.status(409).json({
+        error: `A candidate with the email "${body.email}" already exists in this workspace: ${existing.firstName} ${existing.lastName}.`,
+        existingCandidateId: existing.id,
+        existingCandidateName: `${existing.firstName} ${existing.lastName}`,
+      });
+      return;
+    }
+  }
+
   const [candidate] = await db
     .update(candidatesTable)
     .set({

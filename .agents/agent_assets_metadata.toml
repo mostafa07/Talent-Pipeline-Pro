@@ -12,6 +12,12 @@ uri = "file://attached_assets/generated_images/talentflow_cover.png"
 type = "image"
 title = "generated_image"
 
+[[generated]]
+id = "JslhqkyfvxShj8mwzSmed"
+uri = "file://attached_assets/generated_images/talentflow_marketing_hero.png"
+type = "image"
+title = "generated_image"
+
 [[outputs]]
 id = "7fmC6cqdlgUmaQWLvTGPl"
 uri = "file://.local/outputs/Talent-Pipeline-Pro.pptx"
@@ -29,3 +35,9 @@ id = "-fBXWoXzx0OFjDQrlEmj6"
 uri = "file://attached_assets/generated_images/talentflow_cover.png"
 type = "image"
 title = "TalentFlow Cover Photo"
+
+[[outputs]]
+id = "SCgn0LV5Mq5rltPxj2Ga0"
+uri = "file://attached_assets/generated_images/talentflow_marketing_hero.png"
+type = "image"
+title = "TalentFlow Marketing Hero"

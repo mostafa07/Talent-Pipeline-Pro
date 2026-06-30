@@ -115,7 +115,7 @@ describe("candidate deletion cascade and authorization", () => {
     await deleteTestUser(user.id);
   });
 
-  it("cascades to applications, resumes, notes, interviews, and feedback", async () => {
+  it("archives (soft-deletes) a candidate, preserving applications and children", async () => {
     const candidateRes = await request(app)
       .post("/api/candidates")
       .set(...user.authHeader)
@@ -139,6 +139,72 @@ describe("candidate deletion cascade and authorization", () => {
       .post(`/api/candidates/${candidateId}/resumes`)
       .set(...user.authHeader)
       .send({ fileName: "grace.pdf", content: "experienced" });
+    expect(resumeRes.status).toBe(201);
+
+    const appRes = await request(app)
+      .post("/api/applications")
+      .set(...user.authHeader)
+      .send({ jobId, candidateId, source: "referral" });
+    expect(appRes.status).toBe(201);
+
+    // Soft delete = archive.
+    const del = await request(app)
+      .delete(`/api/candidates/${candidateId}`)
+      .set(...user.authHeader);
+    expect(del.status).toBe(204);
+
+    // Candidate is still retrievable and now marked archived.
+    const getArchived = await request(app)
+      .get(`/api/candidates/${candidateId}`)
+      .set(...user.authHeader);
+    expect(getArchived.status).toBe(200);
+    expect(getArchived.body.archivedAt).toBeTruthy();
+
+    // Applications and resumes are preserved by an archive.
+    const apps = await db
+      .select()
+      .from(applicationsTable)
+      .where(eq(applicationsTable.candidateId, candidateId));
+    expect(apps).toHaveLength(1);
+
+    const resumes = await db
+      .select()
+      .from(resumesTable)
+      .where(eq(resumesTable.candidateId, candidateId));
+    expect(resumes).toHaveLength(1);
+
+    // Restore clears the archived flag.
+    const restore = await request(app)
+      .post(`/api/candidates/${candidateId}/restore`)
+      .set(...user.authHeader);
+    expect(restore.status).toBe(200);
+    expect(restore.body.archivedAt).toBeNull();
+  });
+
+  it("permanently deletes a candidate, cascading to applications, resumes, notes, interviews, and feedback", async () => {
+    const candidateRes = await request(app)
+      .post("/api/candidates")
+      .set(...user.authHeader)
+      .send({
+        companyId,
+        firstName: "Ada",
+        lastName: "Byron",
+        email: "ada.byron@example.test",
+      });
+    expect(candidateRes.status).toBe(201);
+    const candidateId: number = candidateRes.body.id;
+
+    const jobRes = await request(app)
+      .post("/api/jobs")
+      .set(...user.authHeader)
+      .send({ companyId, title: "Mathematician" });
+    expect(jobRes.status).toBe(201);
+    const jobId: number = jobRes.body.id;
+
+    const resumeRes = await request(app)
+      .post(`/api/candidates/${candidateId}/resumes`)
+      .set(...user.authHeader)
+      .send({ fileName: "ada.pdf", content: "experienced" });
     expect(resumeRes.status).toBe(201);
 
     const appRes = await request(app)
@@ -171,27 +237,21 @@ describe("candidate deletion cascade and authorization", () => {
     expect(feedbackRes.status).toBe(201);
 
     const del = await request(app)
-      .delete(`/api/candidates/${candidateId}`)
+      .delete(`/api/candidates/${candidateId}/permanent`)
       .set(...user.authHeader);
     expect(del.status).toBe(204);
 
-    const candidates = await db
+    const apps = await db
       .select()
       .from(applicationsTable)
       .where(eq(applicationsTable.candidateId, candidateId));
-    expect(candidates).toHaveLength(0);
+    expect(apps).toHaveLength(0);
 
     const resumes = await db
       .select()
       .from(resumesTable)
       .where(eq(resumesTable.candidateId, candidateId));
     expect(resumes).toHaveLength(0);
-
-    const apps = await db
-      .select()
-      .from(applicationsTable)
-      .where(eq(applicationsTable.id, applicationId));
-    expect(apps).toHaveLength(0);
 
     const notes = await db
       .select()

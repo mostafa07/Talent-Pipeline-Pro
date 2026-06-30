@@ -51,6 +51,7 @@ function AppStack() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="job/[id]" options={{ title: "Pipeline" }} />
+      <Stack.Screen name="head-hunting/[jobId]" options={{ title: "Head Hunting AI" }} />
       <Stack.Screen name="application/[id]" options={{ title: "Candidate" }} />
       <Stack.Screen name="candidate/[id]" options={{ title: "Profile" }} />
       <Stack.Screen

@@ -8,6 +8,8 @@ import applicationsRouter from "./applications";
 import dashboardRouter from "./dashboard";
 import storageRouter from "./storage";
 import candidatePortalRouter from "./candidate";
+import billingRouter from "./billing";
+import headHuntingRouter from "./head-hunting";
 
 const router: IRouter = Router();
 
@@ -20,5 +22,7 @@ router.use(applicationsRouter);
 router.use(dashboardRouter);
 router.use(storageRouter);
 router.use(candidatePortalRouter);
+router.use(billingRouter);
+router.use(headHuntingRouter);
 
 export default router;

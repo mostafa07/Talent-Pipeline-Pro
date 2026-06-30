@@ -15,11 +15,17 @@ import {
   useDeleteStage,
   useListCandidates,
   getListCandidatesQueryKey,
+  useGetCompany,
+  getGetCompanyQueryKey,
   type Stage,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { KanbanBoard, type GroupByField } from "@/components/kanban-board";
-import { MapPin, Briefcase, Plus } from "lucide-react";
+import { MapPin, Briefcase, Plus, Sparkles } from "lucide-react";
+import {
+  HeadHuntingDialog,
+  HeadHuntingUpsell,
+} from "@/components/head-hunting-dialog";
 import {
   Dialog,
   DialogContent,
@@ -65,6 +71,14 @@ export default function JobDetail() {
     });
 
   const companyId = job?.companyId;
+  const { data: company } = useGetCompany(companyId!, {
+    query: {
+      enabled: !!companyId,
+      queryKey: getGetCompanyQueryKey(companyId!),
+    },
+  });
+  const isPro = company?.plan === "pro";
+
   const { data: candidates = [] } = useListCandidates(
     { companyId: companyId! },
     {
@@ -84,6 +98,8 @@ export default function JobDetail() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [headHuntingOpen, setHeadHuntingOpen] = useState(false);
+  const [upsellOpen, setUpsellOpen] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState("");
   const [source, setSource] = useState("portal");
   const [groupBy, setGroupBy] = useState<GroupByField>(() => {
@@ -368,6 +384,14 @@ export default function JobDetail() {
               Edit Job
             </button>
             <button
+              onClick={() =>
+                isPro ? setHeadHuntingOpen(true) : setUpsellOpen(true)
+              }
+              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-2"
+            >
+              <Sparkles className="w-4 h-4" /> Head Hunting AI
+            </button>
+            <button
               onClick={() => setAddOpen(true)}
               className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 flex items-center gap-2"
             >
@@ -625,6 +649,13 @@ export default function JobDetail() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <HeadHuntingDialog
+        jobId={jobId}
+        open={headHuntingOpen}
+        onOpenChange={setHeadHuntingOpen}
+      />
+      <HeadHuntingUpsell open={upsellOpen} onOpenChange={setUpsellOpen} />
     </PageTransition>
   );
 }

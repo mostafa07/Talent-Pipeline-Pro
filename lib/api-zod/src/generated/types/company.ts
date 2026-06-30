@@ -20,5 +20,7 @@ export interface Company {
      * @nullable
      */
   role?: string | null;
+  /** Workspace subscription plan — "free" or "pro" */
+  plan?: string;
   createdAt: string;
 }

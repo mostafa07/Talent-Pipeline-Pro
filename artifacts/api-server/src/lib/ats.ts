@@ -5,6 +5,7 @@ import {
   jobsTable,
   candidatesTable,
   applicationsTable,
+  companiesTable,
 } from "@workspace/db";
 import { and, eq, ilike, ne } from "drizzle-orm";
 
@@ -106,6 +107,57 @@ export async function companyIdForCandidate(
     .where(eq(candidatesTable.id, candidateId))
     .limit(1);
   return rows[0]?.companyId ?? null;
+}
+
+export async function getCompanyPlan(
+  companyId: number,
+): Promise<"free" | "pro"> {
+  const [row] = await db
+    .select({ plan: companiesTable.plan })
+    .from(companiesTable)
+    .where(eq(companiesTable.id, companyId))
+    .limit(1);
+  return (row?.plan as "free" | "pro" | undefined) ?? "free";
+}
+
+/**
+ * Like requireMember, but additionally enforces the company is on the PRO plan.
+ * Responds with a structured 403 upsell error when the company is on free.
+ */
+export async function requireProMember(
+  req: Request,
+  res: Response,
+  companyId: number | null | undefined,
+): Promise<{ userId: string; role: string } | null> {
+  const member = await requireMember(req, res, companyId);
+  if (!member) return null;
+  const plan = await getCompanyPlan(companyId as number);
+  if (plan !== "pro") {
+    res.status(403).json({
+      error: "This feature requires the PRO plan.",
+      code: "upgrade_required",
+      plan,
+    });
+    return null;
+  }
+  return member;
+}
+
+/**
+ * Like requireMember, but additionally enforces the admin role (for billing).
+ */
+export async function requireAdminMember(
+  req: Request,
+  res: Response,
+  companyId: number | null | undefined,
+): Promise<{ userId: string; role: string } | null> {
+  const member = await requireMember(req, res, companyId);
+  if (!member) return null;
+  if (member.role !== "admin") {
+    res.status(403).json({ error: "Only admins can manage billing" });
+    return null;
+  }
+  return member;
 }
 
 export async function companyIdForApplication(

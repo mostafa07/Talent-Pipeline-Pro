@@ -5,3 +5,5 @@
 - [Candidate portal isolation](candidate-portal-isolation.md) — candidate auth is a separate realm (cookie candidate_sid, sess {candidateAccountId}) reusing sessionsTable; portal mounted at /portal* before recruiter gate.
 - [expo-router typed routes](expo-router-typed-routes.md) — new route href fails typecheck until the mobile workflow runs and regenerates .expo/types/router.d.ts; lib hook "no exported member" means run typecheck:libs.
 - [Connector token at runtime](connector-runtime-token.md) — server code reads Replit connector OAuth tokens from the connectors proxy (REPLIT_CONNECTORS_HOSTNAME + REPL_IDENTITY/WEB_REPL_RENEWAL), no token works until the user completes proposeIntegration binding.
+- [Web typecheck baseline & API errors](web-typecheck-baseline.md) — web typecheck is NOT clean (button-group/calendar radix skew); ApiError class isn't exported — duck-type err.status/err.data.
+- [Replit Stripe integration gotchas](stripe-replit-integration.md) — connection field is `secret` not `secret_key`; externalize `stripe-replit-sync` in esbuild or migrations silently skip (stripe.accounts missing).

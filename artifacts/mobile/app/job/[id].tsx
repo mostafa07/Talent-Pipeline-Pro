@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Avatar,
   Badge,
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -28,6 +29,7 @@ import {
   titleCase,
 } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { useApp } from "@/lib/app-context";
 
 const JOB_STATUSES = ["open", "draft", "closed"] as const;
 
@@ -37,6 +39,8 @@ export default function JobPipelineScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const jobId = Number(id);
+  const { activeCompany } = useApp();
+  const isPro = activeCompany?.plan === "pro";
 
   const qc = useQueryClient();
   const jobQuery = useGetJob(jobId);
@@ -117,6 +121,14 @@ export default function JobPipelineScreen() {
                 );
               })}
             </View>
+            <Button
+              label={isPro ? "Head Hunting AI" : "Head Hunting AI (PRO)"}
+              icon="zap"
+              variant="secondary"
+              onPress={() => router.push(`/head-hunting/${jobId}`)}
+              testID="head-hunting-button"
+              style={{ marginTop: 4 }}
+            />
           </View>
         ) : null}
 

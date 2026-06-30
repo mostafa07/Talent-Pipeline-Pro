@@ -27,6 +27,7 @@ import type {
   ApplicationUpdate,
   AuthUserEnvelope,
   BeginBrowserLoginParams,
+  BillingStatus,
   Candidate,
   CandidateAccount,
   CandidateAccountEnvelope,
@@ -42,6 +43,7 @@ import type {
   CandidateResumeInput,
   CandidateSignupInput,
   CandidateUpdate,
+  CheckoutSession,
   Company,
   CompanyInput,
   CompanyUpdate,
@@ -53,6 +55,10 @@ import type {
   Feedback,
   FeedbackInput,
   HandleBrowserLoginCallbackParams,
+  HeadHuntingImportInput,
+  HeadHuntingImportResponse,
+  HeadHuntingSearchInput,
+  HeadHuntingSearchResponse,
   HealthStatus,
   Interview,
   InterviewInput,
@@ -75,6 +81,7 @@ import type {
   MobileTokenExchangeSuccess,
   Note,
   NoteInput,
+  PortalSession,
   Resume,
   ResumeInput,
   Stage,
@@ -4058,6 +4065,365 @@ export function useGetActivity<TData = Awaited<ReturnType<typeof getActivity>>, 
 
 
 
+
+export const getGetBillingUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/companies/${companyId}/billing`
+}
+
+/**
+ * @summary Current plan and subscription status for a workspace
+ */
+export const getBilling = async (companyId: number, options?: RequestInit): Promise<BillingStatus> => {
+
+  return customFetch<BillingStatus>(getGetBillingUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBillingQueryKey = (companyId: number,) => {
+    return [
+    `/api/companies/${companyId}/billing`
+    ] as const;
+    }
+
+
+export const getGetBillingQueryOptions = <TData = Awaited<ReturnType<typeof getBilling>>, TError = ErrorType<unknown>>(companyId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBillingQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBilling>>> = ({ signal }) => getBilling(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBilling>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBillingQueryResult = NonNullable<Awaited<ReturnType<typeof getBilling>>>
+export type GetBillingQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Current plan and subscription status for a workspace
+ */
+
+export function useGetBilling<TData = Awaited<ReturnType<typeof getBilling>>, TError = ErrorType<unknown>>(
+ companyId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBillingQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCheckoutSessionUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/companies/${companyId}/billing/checkout`
+}
+
+/**
+ * @summary Create a Stripe Checkout session to upgrade to PRO (admin only)
+ */
+export const createCheckoutSession = async (companyId: number, options?: RequestInit): Promise<CheckoutSession> => {
+
+  return customFetch<CheckoutSession>(getCreateCheckoutSessionUrl(companyId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateCheckoutSessionMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,{companyId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,{companyId: number}, TContext> => {
+
+const mutationKey = ['createCheckoutSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCheckoutSession>>, {companyId: number}> = (props) => {
+          const {companyId} = props ?? {};
+
+          return  createCheckoutSession(companyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCheckoutSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createCheckoutSession>>>
+
+    export type CreateCheckoutSessionMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create a Stripe Checkout session to upgrade to PRO (admin only)
+ */
+export const useCreateCheckoutSession = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,{companyId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCheckoutSession>>,
+        TError,
+        {companyId: number},
+        TContext
+      > => {
+      return useMutation(getCreateCheckoutSessionMutationOptions(options));
+    }
+
+export const getCreateBillingPortalSessionUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/companies/${companyId}/billing/portal`
+}
+
+/**
+ * @summary Create a Stripe billing portal session to manage the subscription (admin only)
+ */
+export const createBillingPortalSession = async (companyId: number, options?: RequestInit): Promise<PortalSession> => {
+
+  return customFetch<PortalSession>(getCreateBillingPortalSessionUrl(companyId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateBillingPortalSessionMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingPortalSession>>, TError,{companyId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBillingPortalSession>>, TError,{companyId: number}, TContext> => {
+
+const mutationKey = ['createBillingPortalSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBillingPortalSession>>, {companyId: number}> = (props) => {
+          const {companyId} = props ?? {};
+
+          return  createBillingPortalSession(companyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBillingPortalSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createBillingPortalSession>>>
+
+    export type CreateBillingPortalSessionMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create a Stripe billing portal session to manage the subscription (admin only)
+ */
+export const useCreateBillingPortalSession = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingPortalSession>>, TError,{companyId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBillingPortalSession>>,
+        TError,
+        {companyId: number},
+        TContext
+      > => {
+      return useMutation(getCreateBillingPortalSessionMutationOptions(options));
+    }
+
+export const getSearchHeadHuntingUrl = (jobId: number,) => {
+
+
+
+
+  return `/api/jobs/${jobId}/head-hunting/search`
+}
+
+/**
+ * @summary PRO — source external candidates for a job and rank them with AI
+ */
+export const searchHeadHunting = async (jobId: number,
+    headHuntingSearchInput?: HeadHuntingSearchInput, options?: RequestInit): Promise<HeadHuntingSearchResponse> => {
+
+  return customFetch<HeadHuntingSearchResponse>(getSearchHeadHuntingUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(headHuntingSearchInput)
+  }
+);}
+
+
+
+
+export const getSearchHeadHuntingMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchHeadHunting>>, TError,{jobId: number;data?: BodyType<HeadHuntingSearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchHeadHunting>>, TError,{jobId: number;data?: BodyType<HeadHuntingSearchInput>}, TContext> => {
+
+const mutationKey = ['searchHeadHunting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchHeadHunting>>, {jobId: number;data?: BodyType<HeadHuntingSearchInput>}> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  searchHeadHunting(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchHeadHuntingMutationResult = NonNullable<Awaited<ReturnType<typeof searchHeadHunting>>>
+    export type SearchHeadHuntingMutationBody = BodyType<HeadHuntingSearchInput> | undefined
+    export type SearchHeadHuntingMutationError = ErrorType<Error>
+
+    /**
+ * @summary PRO — source external candidates for a job and rank them with AI
+ */
+export const useSearchHeadHunting = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchHeadHunting>>, TError,{jobId: number;data?: BodyType<HeadHuntingSearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof searchHeadHunting>>,
+        TError,
+        {jobId: number;data?: BodyType<HeadHuntingSearchInput>},
+        TContext
+      > => {
+      return useMutation(getSearchHeadHuntingMutationOptions(options));
+    }
+
+export const getImportHeadHuntingUrl = (jobId: number,) => {
+
+
+
+
+  return `/api/jobs/${jobId}/head-hunting/import`
+}
+
+/**
+ * @summary PRO — import selected sourced candidates into the job pipeline
+ */
+export const importHeadHunting = async (jobId: number,
+    headHuntingImportInput: HeadHuntingImportInput, options?: RequestInit): Promise<HeadHuntingImportResponse> => {
+
+  return customFetch<HeadHuntingImportResponse>(getImportHeadHuntingUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(headHuntingImportInput)
+  }
+);}
+
+
+
+
+export const getImportHeadHuntingMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importHeadHunting>>, TError,{jobId: number;data: BodyType<HeadHuntingImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importHeadHunting>>, TError,{jobId: number;data: BodyType<HeadHuntingImportInput>}, TContext> => {
+
+const mutationKey = ['importHeadHunting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importHeadHunting>>, {jobId: number;data: BodyType<HeadHuntingImportInput>}> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  importHeadHunting(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportHeadHuntingMutationResult = NonNullable<Awaited<ReturnType<typeof importHeadHunting>>>
+    export type ImportHeadHuntingMutationBody = BodyType<HeadHuntingImportInput>
+    export type ImportHeadHuntingMutationError = ErrorType<Error>
+
+    /**
+ * @summary PRO — import selected sourced candidates into the job pipeline
+ */
+export const useImportHeadHunting = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importHeadHunting>>, TError,{jobId: number;data: BodyType<HeadHuntingImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importHeadHunting>>,
+        TError,
+        {jobId: number;data: BodyType<HeadHuntingImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportHeadHuntingMutationOptions(options));
+    }
 
 export const getCandidateSignupUrl = () => {
 

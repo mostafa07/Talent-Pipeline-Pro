@@ -1069,6 +1069,132 @@ paths:
                 items:
                   $ref: "#/components/schemas/ActivityItem"
 
+  /companies/{companyId}/billing:
+    get:
+      operationId: getBilling
+      tags: [billing]
+      summary: Current plan and subscription status for a workspace
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Billing status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingStatus"
+  /companies/{companyId}/billing/checkout:
+    post:
+      operationId: createCheckoutSession
+      tags: [billing]
+      summary: Create a Stripe Checkout session to upgrade to PRO (admin only)
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSession"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Billing not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /companies/{companyId}/billing/portal:
+    post:
+      operationId: createBillingPortalSession
+      tags: [billing]
+      summary: Create a Stripe billing portal session to manage the subscription (admin only)
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Portal session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalSession"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Billing not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /jobs/{jobId}/head-hunting/search:
+    post:
+      operationId: searchHeadHunting
+      tags: [head-hunting]
+      summary: PRO — source external candidates for a job and rank them with AI
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeadHuntingSearchInput"
+      responses:
+        "200":
+          description: Ranked sourced candidates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeadHuntingSearchResponse"
+        "403":
+          description: Forbidden — PRO plan required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Sourcing provider not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /jobs/{jobId}/head-hunting/import:
+    post:
+      operationId: importHeadHunting
+      tags: [head-hunting]
+      summary: PRO — import selected sourced candidates into the job pipeline
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeadHuntingImportInput"
+      responses:
+        "201":
+          description: Imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeadHuntingImportResponse"
+        "403":
+          description: Forbidden — PRO plan required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /candidate/auth/signup:
     post:
       operationId: candidateSignup
@@ -1483,6 +1609,9 @@ components:
         role:
           type: ["string", "null"]
           description: The current user's role in this company
+        plan:
+          type: string
+          description: Workspace subscription plan — "free" or "pro"
         createdAt:
           type: string
     CompanyInput:
@@ -1510,6 +1639,111 @@ components:
           type: string
         logoUrl:
           type: string
+
+    BillingStatus:
+      type: object
+      required: [plan, stripeConfigured]
+      properties:
+        plan:
+          type: string
+          description: free or pro
+        status:
+          type: ["string", "null"]
+          description: Raw Stripe subscription status, if any
+        stripeConfigured:
+          type: boolean
+          description: Whether Stripe billing is configured on the server
+        cancelAtPeriodEnd:
+          type: ["boolean", "null"]
+        currentPeriodEnd:
+          type: ["string", "null"]
+    CheckoutSession:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+    PortalSession:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    HeadHuntingSearchInput:
+      type: object
+      properties:
+        limit:
+          type: integer
+          description: Max number of profiles to source (default 10)
+        keywords:
+          type: string
+          description: Optional override for the search keywords
+        location:
+          type: string
+          description: Optional override for the location filter
+    SourcedCandidate:
+      type: object
+      required: [externalId, firstName, lastName, matchScore, matchSummary, skills]
+      properties:
+        externalId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        title:
+          type: ["string", "null"]
+        company:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        linkedinUrl:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        summary:
+          type: ["string", "null"]
+        skills:
+          type: array
+          items:
+            type: string
+        matchScore:
+          type: integer
+          description: AI-derived fit score 0-100
+        matchSummary:
+          type: string
+          description: AI rationale for the score
+    HeadHuntingSearchResponse:
+      type: object
+      required: [jobId, provider, results]
+      properties:
+        jobId:
+          type: integer
+        provider:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourcedCandidate"
+    HeadHuntingImportInput:
+      type: object
+      required: [candidates]
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourcedCandidate"
+    HeadHuntingImportResponse:
+      type: object
+      required: [imported, applicationIds]
+      properties:
+        imported:
+          type: integer
+        applicationIds:
+          type: array
+          items:
+            type: integer
 
     Member:
       type: object

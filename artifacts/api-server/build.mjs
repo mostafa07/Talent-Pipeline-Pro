@@ -47,6 +47,9 @@ async function buildAll() {
       "isolated-vm",
       "lightningcss",
       "pg-native",
+      // Loads its migration SQL files via path traversal relative to its own
+      // directory; must stay external so __dirname resolves to node_modules.
+      "stripe-replit-sync",
       "oracledb",
       "mongodb-client-encryption",
       "nodemailer",

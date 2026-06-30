@@ -1,5 +1,8 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { initStripe } from "./lib/stripe";
+
+await initStripe();
 
 const rawPort = process.env["PORT"];
 

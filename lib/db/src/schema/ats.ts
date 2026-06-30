@@ -18,6 +18,8 @@ export const memberRoleEnum = pgEnum("member_role", [
   "interviewer",
 ]);
 
+export const companyPlanEnum = pgEnum("company_plan", ["free", "pro"]);
+
 export const jobStatusEnum = pgEnum("job_status", ["open", "closed", "draft"]);
 
 export const employmentTypeEnum = pgEnum("employment_type", [
@@ -75,6 +77,10 @@ export const companiesTable = pgTable("companies", {
   industry: varchar("industry"),
   website: varchar("website"),
   logoUrl: varchar("logo_url"),
+  plan: companyPlanEnum("plan").notNull().default("free"),
+  stripeCustomerId: varchar("stripe_customer_id"),
+  stripeSubscriptionId: varchar("stripe_subscription_id"),
+  subscriptionStatus: varchar("subscription_status"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

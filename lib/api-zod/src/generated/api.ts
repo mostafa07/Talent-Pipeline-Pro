@@ -112,6 +112,7 @@ export const ListCompaniesResponseItem = zod.object({
   "website": zod.string().nullish(),
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
+  "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
   "createdAt": zod.string()
 })
 export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
@@ -137,6 +138,7 @@ export const CreateCompanyResponse = zod.object({
   "website": zod.string().nullish(),
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
+  "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
   "createdAt": zod.string()
 })
 
@@ -152,6 +154,7 @@ export const GetCompanyResponse = zod.object({
   "website": zod.string().nullish(),
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
+  "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
   "createdAt": zod.string()
 })
 
@@ -177,6 +180,7 @@ export const UpdateCompanyResponse = zod.object({
   "website": zod.string().nullish(),
   "logoUrl": zod.string().nullish(),
   "role": zod.string().nullish().describe('The current user\'s role in this company'),
+  "plan": zod.string().optional().describe('Workspace subscription plan — \"free\" or \"pro\"'),
   "createdAt": zod.string()
 })
 
@@ -1226,6 +1230,109 @@ export const GetActivityResponseItem = zod.object({
   "createdAt": zod.string()
 })
 export const GetActivityResponse = zod.array(GetActivityResponseItem)
+
+
+/**
+ * @summary Current plan and subscription status for a workspace
+ */
+export const GetBillingParams = zod.object({
+  "companyId": zod.coerce.number()
+})
+
+export const GetBillingResponse = zod.object({
+  "plan": zod.string().describe('free or pro'),
+  "status": zod.string().nullish().describe('Raw Stripe subscription status, if any'),
+  "stripeConfigured": zod.boolean().describe('Whether Stripe billing is configured on the server'),
+  "cancelAtPeriodEnd": zod.boolean().nullish(),
+  "currentPeriodEnd": zod.string().nullish()
+})
+
+
+/**
+ * @summary Create a Stripe Checkout session to upgrade to PRO (admin only)
+ */
+export const CreateCheckoutSessionParams = zod.object({
+  "companyId": zod.coerce.number()
+})
+
+export const CreateCheckoutSessionResponse = zod.object({
+  "url": zod.string()
+})
+
+
+/**
+ * @summary Create a Stripe billing portal session to manage the subscription (admin only)
+ */
+export const CreateBillingPortalSessionParams = zod.object({
+  "companyId": zod.coerce.number()
+})
+
+export const CreateBillingPortalSessionResponse = zod.object({
+  "url": zod.string()
+})
+
+
+/**
+ * @summary PRO — source external candidates for a job and rank them with AI
+ */
+export const SearchHeadHuntingParams = zod.object({
+  "jobId": zod.coerce.number()
+})
+
+export const SearchHeadHuntingBody = zod.object({
+  "limit": zod.number().optional().describe('Max number of profiles to source (default 10)'),
+  "keywords": zod.string().optional().describe('Optional override for the search keywords'),
+  "location": zod.string().optional().describe('Optional override for the location filter')
+})
+
+export const SearchHeadHuntingResponse = zod.object({
+  "jobId": zod.number(),
+  "provider": zod.string(),
+  "results": zod.array(zod.object({
+  "externalId": zod.string(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "title": zod.string().nullish(),
+  "company": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "summary": zod.string().nullish(),
+  "skills": zod.array(zod.string()),
+  "matchScore": zod.number().describe('AI-derived fit score 0-100'),
+  "matchSummary": zod.string().describe('AI rationale for the score')
+}))
+})
+
+
+/**
+ * @summary PRO — import selected sourced candidates into the job pipeline
+ */
+export const ImportHeadHuntingParams = zod.object({
+  "jobId": zod.coerce.number()
+})
+
+export const ImportHeadHuntingBody = zod.object({
+  "candidates": zod.array(zod.object({
+  "externalId": zod.string(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "title": zod.string().nullish(),
+  "company": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "summary": zod.string().nullish(),
+  "skills": zod.array(zod.string()),
+  "matchScore": zod.number().describe('AI-derived fit score 0-100'),
+  "matchSummary": zod.string().describe('AI rationale for the score')
+}))
+})
+
+export const ImportHeadHuntingResponse = zod.object({
+  "imported": zod.number(),
+  "applicationIds": zod.array(zod.number())
+})
 
 
 /**

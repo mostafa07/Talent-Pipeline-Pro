@@ -7,6 +7,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+import { BillingCard } from "@/components/billing-card";
 
 export default function Settings() {
   const { companyId } = useAppContext();
@@ -149,6 +150,10 @@ export default function Settings() {
           </form>
         </CardContent>
       </Card>
+
+      {companyId && (
+        <BillingCard companyId={companyId} role={company?.role ?? null} />
+      )}
     </PageTransition>
   );
 }

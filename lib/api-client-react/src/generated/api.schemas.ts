@@ -69,6 +69,8 @@ export interface Company {
      * @nullable
      */
   role?: string | null;
+  /** Workspace subscription plan — "free" or "pro" */
+  plan?: string;
   createdAt: string;
 }
 
@@ -86,6 +88,77 @@ export interface CompanyUpdate {
   industry?: string;
   website?: string;
   logoUrl?: string;
+}
+
+export interface BillingStatus {
+  /** free or pro */
+  plan: string;
+  /**
+     * Raw Stripe subscription status, if any
+     * @nullable
+     */
+  status?: string | null;
+  /** Whether Stripe billing is configured on the server */
+  stripeConfigured: boolean;
+  /** @nullable */
+  cancelAtPeriodEnd?: boolean | null;
+  /** @nullable */
+  currentPeriodEnd?: string | null;
+}
+
+export interface CheckoutSession {
+  url: string;
+}
+
+export interface PortalSession {
+  url: string;
+}
+
+export interface HeadHuntingSearchInput {
+  /** Max number of profiles to source (default 10) */
+  limit?: number;
+  /** Optional override for the search keywords */
+  keywords?: string;
+  /** Optional override for the location filter */
+  location?: string;
+}
+
+export interface SourcedCandidate {
+  externalId: string;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  title?: string | null;
+  /** @nullable */
+  company?: string | null;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  linkedinUrl?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  summary?: string | null;
+  skills: string[];
+  /** AI-derived fit score 0-100 */
+  matchScore: number;
+  /** AI rationale for the score */
+  matchSummary: string;
+}
+
+export interface HeadHuntingSearchResponse {
+  jobId: number;
+  provider: string;
+  results: SourcedCandidate[];
+}
+
+export interface HeadHuntingImportInput {
+  candidates: SourcedCandidate[];
+}
+
+export interface HeadHuntingImportResponse {
+  imported: number;
+  applicationIds: number[];
 }
 
 export interface Member {

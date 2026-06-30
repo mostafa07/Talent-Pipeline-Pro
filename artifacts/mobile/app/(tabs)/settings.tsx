@@ -108,7 +108,13 @@ export default function SettingsScreen() {
                       <Text style={[styles.companyName, { color: colors.foreground }]} numberOfLines={1}>
                         {c.name}
                       </Text>
-                      {c.role ? <Badge label={titleCase(c.role)} tone={active ? "primary" : "muted"} /> : null}
+                      <View style={styles.companyBadges}>
+                        {c.role ? <Badge label={titleCase(c.role)} tone={active ? "primary" : "muted"} /> : null}
+                        <Badge
+                          label={c.plan === "pro" ? "PRO" : "Free"}
+                          tone={c.plan === "pro" ? "success" : "muted"}
+                        />
+                      </View>
                     </View>
                     {active ? <Feather name="check-circle" size={20} color={colors.primary} /> : null}
                   </Pressable>
@@ -338,4 +344,5 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   input: { height: 46, paddingHorizontal: 14, fontSize: 15, fontFamily: "Inter_400Regular" },
   error: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
+  companyBadges: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
 });

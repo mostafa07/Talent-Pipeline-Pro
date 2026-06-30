@@ -55,21 +55,31 @@ router.get("/companies", async (req, res) => {
     .from(membersTable)
     .where(eq(membersTable.userId, userId));
 
-  if (memberships.length === 0) {
+  const roleByCompany = new Map(memberships.map((m) => [m.companyId, m.role]));
+
+  // The shared demo workspace is visible to every logged-in user (even without
+  // a membership) and is presented with an admin role so the UI exposes full
+  // editing. Stored memberships still win for the user's own companies.
+  const demoCompanies = await db
+    .select({ id: companiesTable.id })
+    .from(companiesTable)
+    .where(eq(companiesTable.isDemo, 1));
+  for (const demo of demoCompanies) {
+    if (!roleByCompany.has(demo.id)) {
+      roleByCompany.set(demo.id, "admin");
+    }
+  }
+
+  const companyIds = Array.from(roleByCompany.keys());
+  if (companyIds.length === 0) {
     res.json(ListCompaniesResponse.parse([]));
     return;
   }
 
-  const roleByCompany = new Map(memberships.map((m) => [m.companyId, m.role]));
   const companies = await db
     .select()
     .from(companiesTable)
-    .where(
-      inArray(
-        companiesTable.id,
-        memberships.map((m) => m.companyId),
-      ),
-    );
+    .where(inArray(companiesTable.id, companyIds));
 
   const data = companies.map((c) => ({
     id: c.id,
@@ -78,7 +88,8 @@ router.get("/companies", async (req, res) => {
     website: c.website,
     logoUrl: c.logoUrl,
     plan: c.plan,
-    role: roleByCompany.get(c.id) ?? null,
+    // Everyone gets full edit access in the demo regardless of stored role.
+    role: c.isDemo === 1 ? "admin" : roleByCompany.get(c.id) ?? null,
     createdAt: iso(c.createdAt),
   }));
   res.json(ListCompaniesResponse.parse(data));

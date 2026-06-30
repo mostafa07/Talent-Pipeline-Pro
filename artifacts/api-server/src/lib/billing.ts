@@ -62,6 +62,16 @@ export async function refreshCompanyBilling(
     return { plan: "free", status: null, cancelAtPeriodEnd: null, currentPeriodEnd: null };
   }
 
+  // The shared demo workspace is permanently PRO; never downgrade it.
+  if (company.isDemo === 1) {
+    return {
+      plan: "pro",
+      status: company.subscriptionStatus ?? null,
+      cancelAtPeriodEnd: null,
+      currentPeriodEnd: null,
+    };
+  }
+
   if (!isStripeReady() || !company.stripeCustomerId) {
     return {
       plan: company.plan as Plan,

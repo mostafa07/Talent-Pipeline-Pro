@@ -39,6 +39,20 @@ export async function getMembership(userId: string, companyId: number) {
   return rows[0] ?? null;
 }
 
+/**
+ * Whether a company is the shared demo workspace. The demo is open to every
+ * logged-in user (full edit access) and is identified by a durable flag, never
+ * by name. Real companies always return false so multi-tenant isolation holds.
+ */
+export async function isDemoCompany(companyId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ isDemo: companiesTable.isDemo })
+    .from(companiesTable)
+    .where(eq(companiesTable.id, companyId))
+    .limit(1);
+  return (row?.isDemo ?? 0) === 1;
+}
+
 export async function requireMember(
   req: Request,
   res: Response,
@@ -51,11 +65,22 @@ export async function requireMember(
     return null;
   }
   const member = await getMembership(userId, companyId);
-  if (!member) {
-    res.status(403).json({ error: "You are not a member of this company" });
-    return null;
+  if (member) {
+    // Inside the shared demo workspace everyone gets full (admin) access so
+    // they can fully explore the product, regardless of their stored role.
+    if (member.role !== "admin" && (await isDemoCompany(companyId))) {
+      return { userId, role: "admin" };
+    }
+    return { userId, role: member.role };
   }
-  return { userId, role: member.role };
+  // Any logged-in user is treated as an admin of the shared demo workspace,
+  // even without a members row. This is the single chokepoint, so it unlocks
+  // create/edit/delete plus PRO/admin variants for the demo only.
+  if (await isDemoCompany(companyId)) {
+    return { userId, role: "admin" };
+  }
+  res.status(403).json({ error: "You are not a member of this company" });
+  return null;
 }
 
 export async function findCandidateByEmail(

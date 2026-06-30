@@ -1,0 +1,19 @@
+---
+name: Shared demo workspace
+description: How the shared, editable demo company is authorized and protected, and what must stay consistent.
+---
+
+# Shared demo workspace
+
+The demo company is a single shared workspace open to every logged-in user, identified by a durable `companies.is_demo` integer flag (0/1), never by name.
+
+**Rules that must stay consistent:**
+- `requireMember` is the single authorization chokepoint: for a demo company it returns role `admin` for any logged-in user (even with no `members` row, and overriding a lower stored role). `requireProMember`/`requireAdminMember` build on it, so this transparently unlocks PRO + admin everywhere. Do NOT weaken this for non-demo companies.
+- The demo is permanently PRO. `refreshCompanyBilling` short-circuits to `pro` for demo companies and never persists a downgrade. Billing checkout/portal routes reject demo companies.
+- `GET /companies` injects demo companies for everyone with role `admin`, in addition to their real memberships. The API response shape does not expose `is_demo`, so tests can't distinguish demo rows by field — assert subset/role instead of exclusivity.
+
+**Why:** The demo must stay available to everyone forever so a single user can't remove or downgrade it for the rest; data *inside* it stays fully editable.
+
+**How to apply:** Any new protected route already goes through `requireMember`, so it works automatically. When adding company-level mutations (delete, plan change, ownership), guard them against `isDemoCompany(companyId)`.
+
+The seed (`scripts/src/seed.ts`) is de-personalized: it creates the flagged PRO demo with synthetic `demo-teammate-*` users (persisted, upserted, never deleted) for the roster and authorship, and is idempotent (wipes prior demo by flag or legacy name, then rebuilds). It does not require or attach to a real logged-in user.

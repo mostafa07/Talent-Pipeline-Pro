@@ -7,3 +7,4 @@
 - [Connector token at runtime](connector-runtime-token.md) — server code reads Replit connector OAuth tokens from the connectors proxy (REPLIT_CONNECTORS_HOSTNAME + REPL_IDENTITY/WEB_REPL_RENEWAL), no token works until the user completes proposeIntegration binding.
 - [Web typecheck baseline & API errors](web-typecheck-baseline.md) — web typecheck is NOT clean (button-group/calendar radix skew); ApiError class isn't exported — duck-type err.status/err.data.
 - [Replit Stripe integration gotchas](stripe-replit-integration.md) — connection field is `secret` not `secret_key`; externalize `stripe-replit-sync` in esbuild or migrations silently skip (stripe.accounts missing).
+- [Shared demo workspace](shared-demo-workspace.md) — `companies.is_demo` flag makes one shared editable PRO demo; requireMember grants admin to everyone for it; never downgrade/delete it.

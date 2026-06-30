@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
+import { db, companiesTable } from "@workspace/db";
 import app from "../src/app";
 import {
   createTestUser,
@@ -33,16 +34,17 @@ describe("companies", () => {
     companyIds.push(res.body.id);
   });
 
-  it("lists only companies the user is a member of", async () => {
+  it("lists the user's own companies (plus any shared demo workspace)", async () => {
     const res = await request(app)
       .get("/api/companies")
       .set(...user.authHeader);
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.every((c: { id: number }) => companyIds.includes(c.id))).toBe(
-      true,
-    );
+    // The user's own companies must all appear. The list may also include the
+    // shared demo workspace, which is intentionally visible to every user.
+    const listedIds = res.body.map((c: { id: number }) => c.id);
+    expect(companyIds.every((id) => listedIds.includes(id))).toBe(true);
   });
 
   it("updates a company", async () => {
@@ -64,5 +66,33 @@ describe("companies", () => {
 
     expect(res.status).toBe(403);
     await deleteTestUser(other.id);
+  });
+
+  it("shows the shared demo workspace to any user with admin access", async () => {
+    const [demo] = await db
+      .insert(companiesTable)
+      .values({ name: "Shared Demo", isDemo: 1, plan: "pro" })
+      .returning();
+    const outsider = await createTestUser();
+
+    try {
+      const list = await request(app)
+        .get("/api/companies")
+        .set(...outsider.authHeader);
+      expect(list.status).toBe(200);
+      const demoEntry = list.body.find((c: { id: number }) => c.id === demo.id);
+      expect(demoEntry).toBeDefined();
+      expect(demoEntry.role).toBe("admin");
+      expect(demoEntry.plan).toBe("pro");
+
+      const detail = await request(app)
+        .get(`/api/companies/${demo.id}`)
+        .set(...outsider.authHeader);
+      expect(detail.status).toBe(200);
+      expect(detail.body.role).toBe("admin");
+    } finally {
+      await deleteTestUser(outsider.id);
+      await deleteCompany(demo.id);
+    }
   });
 });

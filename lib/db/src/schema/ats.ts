@@ -100,6 +100,7 @@ export const companiesTable = pgTable("companies", {
   website: varchar("website"),
   logoUrl: varchar("logo_url"),
   plan: companyPlanEnum("plan").notNull().default("free"),
+  isDemo: integer("is_demo").notNull().default(0),
   stripeCustomerId: varchar("stripe_customer_id"),
   stripeSubscriptionId: varchar("stripe_subscription_id"),
   subscriptionStatus: varchar("subscription_status"),

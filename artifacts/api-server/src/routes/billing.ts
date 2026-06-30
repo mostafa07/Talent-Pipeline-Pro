@@ -9,7 +9,7 @@ import {
   CreateBillingPortalSessionParams,
   CreateBillingPortalSessionResponse,
 } from "@workspace/api-zod";
-import { requireMember, requireAdminMember } from "../lib/ats";
+import { requireMember, requireAdminMember, isDemoCompany } from "../lib/ats";
 import {
   getUncachableStripeClient,
   ensureProPriceId,
@@ -46,6 +46,13 @@ router.post("/companies/:companyId/billing/checkout", async (req, res) => {
   const { companyId } = CreateCheckoutSessionParams.parse(req.params);
   const member = await requireAdminMember(req, res, companyId);
   if (!member) return;
+
+  if (await isDemoCompany(companyId)) {
+    res.status(400).json({
+      error: "The shared demo workspace already has full access and cannot change its plan.",
+    });
+    return;
+  }
 
   if (!isStripeReady()) {
     res.status(503).json({
@@ -114,6 +121,13 @@ router.post("/companies/:companyId/billing/portal", async (req, res) => {
   const { companyId } = CreateBillingPortalSessionParams.parse(req.params);
   const member = await requireAdminMember(req, res, companyId);
   if (!member) return;
+
+  if (await isDemoCompany(companyId)) {
+    res.status(400).json({
+      error: "The shared demo workspace already has full access and has no billing to manage.",
+    });
+    return;
+  }
 
   if (!isStripeReady()) {
     res.status(503).json({

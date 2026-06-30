@@ -7,11 +7,14 @@ import {
   activityTable,
 } from "@workspace/db";
 import { and, count, eq, sql } from "drizzle-orm";
+import { openai } from "@workspace/integrations-openai-ai-server";
 import {
   ListJobsQueryParams,
   ListJobsResponse,
   CreateJobBody,
   CreateJobResponse,
+  GenerateJobDraftBody,
+  GenerateJobDraftResponse,
   GetJobParams,
   GetJobResponse,
   UpdateJobParams,
@@ -28,12 +31,7 @@ import {
   UpdateStageResponse,
   DeleteStageParams,
 } from "@workspace/api-zod";
-import {
-  companyIdForJob,
-  iso,
-  requireMember,
-  requireUserId,
-} from "../lib/ats";
+import { companyIdForJob, iso, requireMember } from "../lib/ats";
 
 const router: IRouter = Router();
 
@@ -139,6 +137,85 @@ router.post("/jobs", async (req, res) => {
   });
 
   res.status(201).json(CreateJobResponse.parse(serializeJob(job, 0)));
+});
+
+const EMPLOYMENT_TYPES = [
+  "full_time",
+  "part_time",
+  "contract",
+  "internship",
+] as const;
+
+router.post("/jobs/generate", async (req, res) => {
+  const body = GenerateJobDraftBody.parse(req.body);
+  const member = await requireMember(req, res, body.companyId);
+  if (!member) return;
+
+  const briefParts = [
+    body.title ? `Title: ${body.title}` : "",
+    `Brief: ${body.brief}`,
+    body.context ? `Additional context: ${body.context}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  try {
+    const completion = await openai.chat.completions.create({
+      model: "gpt-5.4",
+      max_completion_tokens: 8192,
+      messages: [
+        {
+          role: "system",
+          content:
+            'You are an expert technical recruiter writing job posts. From a short brief, draft a complete, polished job post. Respond ONLY with a compact JSON object of the form {"title": "<concise job title>", "department": "<department or null>", "location": "<location or null>", "employmentType": "<one of full_time, part_time, contract, internship>", "description": "<role overview and responsibilities, plain text with line breaks>", "requirements": "<required skills, experience, and qualifications used for candidate matching; be specific and structured>"}. employmentType MUST be exactly one of full_time, part_time, contract, internship. Do not include markdown fences.',
+        },
+        {
+          role: "user",
+          content: briefParts,
+        },
+      ],
+    });
+
+    const raw = completion.choices[0]?.message?.content?.trim() ?? "";
+    const cleaned = raw
+      .replace(/^```(?:json)?/i, "")
+      .replace(/```$/, "")
+      .trim();
+    const parsed = JSON.parse(cleaned) as {
+      title?: unknown;
+      department?: unknown;
+      location?: unknown;
+      employmentType?: unknown;
+      description?: unknown;
+      requirements?: unknown;
+    };
+
+    const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+    const nullableStr = (v: unknown): string | null => {
+      const s = str(v);
+      return s.length > 0 ? s : null;
+    };
+
+    const employmentType = EMPLOYMENT_TYPES.includes(
+      parsed.employmentType as (typeof EMPLOYMENT_TYPES)[number],
+    )
+      ? (parsed.employmentType as string)
+      : "full_time";
+
+    const draft = {
+      title: str(parsed.title) || str(body.title) || "Untitled Role",
+      department: nullableStr(parsed.department),
+      location: nullableStr(parsed.location),
+      employmentType,
+      description: str(parsed.description),
+      requirements: str(parsed.requirements),
+    };
+
+    res.json(GenerateJobDraftResponse.parse(draft));
+  } catch (err) {
+    req.log.error({ err }, "AI job generation failed");
+    res.status(502).json({ error: "AI generation is temporarily unavailable" });
+  }
 });
 
 router.get("/jobs/:jobId", async (req, res) => {

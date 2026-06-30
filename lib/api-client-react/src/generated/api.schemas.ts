@@ -192,6 +192,32 @@ export interface JobUpdate {
   status?: string;
 }
 
+export interface JobGenerateInput {
+  /** Company workspace the draft is for; used for membership authorization. */
+  companyId: number;
+  /**
+     * Short free-text brief describing the role to draft.
+     * @minLength 1
+     */
+  brief: string;
+  /** Optional title to anchor the draft. */
+  title?: string;
+  /** Optional extra context (company, team, seniority, etc.). */
+  context?: string;
+}
+
+export interface JobDraft {
+  title: string;
+  /** @nullable */
+  department?: string | null;
+  /** @nullable */
+  location?: string | null;
+  /** One of full_time, part_time, contract, internship */
+  employmentType: string;
+  description: string;
+  requirements: string;
+}
+
 export interface Stage {
   id: number;
   jobId: number;

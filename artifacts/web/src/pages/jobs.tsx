@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+import { JobAiGenerate } from "@/components/job-ai-generate";
 
 const emptyForm = {
   title: "",
@@ -258,11 +259,25 @@ export default function Jobs() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create Job</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <JobAiGenerate
+              companyId={companyId!}
+              onGenerated={(draft) =>
+                setForm((prev) => ({
+                  ...prev,
+                  title: draft.title || prev.title,
+                  department: draft.department ?? prev.department,
+                  location: draft.location ?? prev.location,
+                  employmentType: draft.employmentType || prev.employmentType,
+                  description: draft.description || prev.description,
+                  requirements: draft.requirements || prev.requirements,
+                }))
+              }
+            />
             <div className="space-y-1.5">
               <Label htmlFor="title">Title</Label>
               <Input

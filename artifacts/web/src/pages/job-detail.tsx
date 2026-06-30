@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+import { JobAiGenerate } from "@/components/job-ai-generate";
 
 export default function JobDetail() {
   const { jobId: jobIdStr } = useParams();
@@ -114,6 +115,9 @@ export default function JobDetail() {
     title: "",
     department: "",
     location: "",
+    employmentType: "full_time",
+    description: "",
+    requirements: "",
     status: "open",
   });
 
@@ -277,6 +281,9 @@ export default function JobDetail() {
       title: job.title,
       department: job.department ?? "",
       location: job.location ?? "",
+      employmentType: job.employmentType ?? "full_time",
+      description: job.description ?? "",
+      requirements: job.requirements ?? "",
       status: job.status,
     });
     setEditOpen(true);
@@ -291,6 +298,9 @@ export default function JobDetail() {
           title: editForm.title.trim() || undefined,
           department: editForm.department || undefined,
           location: editForm.location || undefined,
+          employmentType: editForm.employmentType || undefined,
+          description: editForm.description || undefined,
+          requirements: editForm.requirements || undefined,
           status: editForm.status || undefined,
         },
       },
@@ -483,11 +493,25 @@ export default function JobDetail() {
       </Dialog>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Job</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleEditJob} className="space-y-4">
+            <JobAiGenerate
+              companyId={job.companyId}
+              onGenerated={(draft) =>
+                setEditForm((prev) => ({
+                  ...prev,
+                  title: draft.title || prev.title,
+                  department: draft.department ?? prev.department,
+                  location: draft.location ?? prev.location,
+                  employmentType: draft.employmentType || prev.employmentType,
+                  description: draft.description || prev.description,
+                  requirements: draft.requirements || prev.requirements,
+                }))
+              }
+            />
             <div className="space-y-1.5">
               <Label htmlFor="edit-title">Title</Label>
               <Input
@@ -521,21 +545,66 @@ export default function JobDetail() {
                 />
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Employment Type</Label>
+                <Select
+                  value={editForm.employmentType}
+                  onValueChange={(v) =>
+                    setEditForm({ ...editForm, employmentType: v })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="full_time">Full-time</SelectItem>
+                    <SelectItem value="part_time">Part-time</SelectItem>
+                    <SelectItem value="contract">Contract</SelectItem>
+                    <SelectItem value="internship">Internship</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Status</Label>
+                <Select
+                  value={editForm.status}
+                  onValueChange={(v) => setEditForm({ ...editForm, status: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="open">Open</SelectItem>
+                    <SelectItem value="draft">Draft</SelectItem>
+                    <SelectItem value="closed">Closed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
             <div className="space-y-1.5">
-              <Label>Status</Label>
-              <Select
-                value={editForm.status}
-                onValueChange={(v) => setEditForm({ ...editForm, status: v })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="open">Open</SelectItem>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="closed">Closed</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                value={editForm.description}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, description: e.target.value })
+                }
+                placeholder="Role overview and responsibilities"
+                rows={3}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-requirements">Requirements</Label>
+              <Textarea
+                id="edit-requirements"
+                value={editForm.requirements}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, requirements: e.target.value })
+                }
+                placeholder="Required skills and experience (used for AI candidate analysis)"
+                rows={3}
+              />
             </div>
             <DialogFooter>
               <button

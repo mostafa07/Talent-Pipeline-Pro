@@ -372,6 +372,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Job"
+  /jobs/generate:
+    post:
+      operationId: generateJobDraft
+      tags: [jobs]
+      summary: Generate a draft job post from a short brief using AI
+      description: >-
+        Takes a free-text brief (and optional title/context) and returns a
+        structured draft job post. Nothing is persisted; the recruiter reviews
+        and edits before saving through the normal create/update flow.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobGenerateInput"
+      responses:
+        "200":
+          description: Generated draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobDraft"
+        "502":
+          description: AI generation is temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /jobs/{jobId}:
     get:
       operationId: getJob
@@ -1224,6 +1253,40 @@ components:
         requirements:
           type: string
         status:
+          type: string
+    JobGenerateInput:
+      type: object
+      required: [companyId, brief]
+      properties:
+        companyId:
+          type: integer
+          description: Company workspace the draft is for; used for membership authorization.
+        brief:
+          type: string
+          minLength: 1
+          description: Short free-text brief describing the role to draft.
+        title:
+          type: string
+          description: Optional title to anchor the draft.
+        context:
+          type: string
+          description: Optional extra context (company, team, seniority, etc.).
+    JobDraft:
+      type: object
+      required: [title, description, requirements, employmentType]
+      properties:
+        title:
+          type: string
+        department:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        employmentType:
+          type: string
+          description: One of full_time, part_time, contract, internship
+        description:
+          type: string
+        requirements:
           type: string
 
     Stage:

@@ -38,6 +38,8 @@ export * from './interviewUpdate';
 export * from './invitation';
 export * from './inviteResult';
 export * from './job';
+export * from './jobDraft';
+export * from './jobGenerateInput';
 export * from './jobInput';
 export * from './jobUpdate';
 export * from './listCandidatesParams';

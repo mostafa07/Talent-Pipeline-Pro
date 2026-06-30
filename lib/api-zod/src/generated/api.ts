@@ -325,6 +325,30 @@ export const CreateJobResponse = zod.object({
 })
 
 
+/**
+ * Takes a free-text brief (and optional title/context) and returns a structured draft job post. Nothing is persisted; the recruiter reviews and edits before saving through the normal create/update flow.
+ * @summary Generate a draft job post from a short brief using AI
+ */
+
+
+
+export const GenerateJobDraftBody = zod.object({
+  "companyId": zod.number().describe('Company workspace the draft is for; used for membership authorization.'),
+  "brief": zod.string().min(1).describe('Short free-text brief describing the role to draft.'),
+  "title": zod.string().optional().describe('Optional title to anchor the draft.'),
+  "context": zod.string().optional().describe('Optional extra context (company, team, seniority, etc.).')
+})
+
+export const GenerateJobDraftResponse = zod.object({
+  "title": zod.string(),
+  "department": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "employmentType": zod.string().describe('One of full_time, part_time, contract, internship'),
+  "description": zod.string(),
+  "requirements": zod.string()
+})
+
+
 export const GetJobParams = zod.object({
   "jobId": zod.coerce.number()
 })

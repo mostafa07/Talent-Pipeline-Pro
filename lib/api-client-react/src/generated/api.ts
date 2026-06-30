@@ -49,6 +49,8 @@ import type {
   Invitation,
   InviteResult,
   Job,
+  JobDraft,
+  JobGenerateInput,
   JobInput,
   JobUpdate,
   ListCandidatesParams,
@@ -1465,6 +1467,77 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateJobMutationOptions(options));
+    }
+
+export const getGenerateJobDraftUrl = () => {
+
+
+
+
+  return `/api/jobs/generate`
+}
+
+/**
+ * Takes a free-text brief (and optional title/context) and returns a structured draft job post. Nothing is persisted; the recruiter reviews and edits before saving through the normal create/update flow.
+ * @summary Generate a draft job post from a short brief using AI
+ */
+export const generateJobDraft = async (jobGenerateInput: JobGenerateInput, options?: RequestInit): Promise<JobDraft> => {
+
+  return customFetch<JobDraft>(getGenerateJobDraftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(jobGenerateInput)
+  }
+);}
+
+
+
+
+export const getGenerateJobDraftMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateJobDraft>>, TError,{data: BodyType<JobGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateJobDraft>>, TError,{data: BodyType<JobGenerateInput>}, TContext> => {
+
+const mutationKey = ['generateJobDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateJobDraft>>, {data: BodyType<JobGenerateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateJobDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateJobDraftMutationResult = NonNullable<Awaited<ReturnType<typeof generateJobDraft>>>
+    export type GenerateJobDraftMutationBody = BodyType<JobGenerateInput>
+    export type GenerateJobDraftMutationError = ErrorType<Error>
+
+    /**
+ * @summary Generate a draft job post from a short brief using AI
+ */
+export const useGenerateJobDraft = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateJobDraft>>, TError,{data: BodyType<JobGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateJobDraft>>,
+        TError,
+        {data: BodyType<JobGenerateInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateJobDraftMutationOptions(options));
     }
 
 export const getGetJobUrl = (jobId: number,) => {

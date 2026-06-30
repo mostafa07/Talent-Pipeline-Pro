@@ -3,3 +3,4 @@
 - [pdf-parse v2 API](pdf-parse-v2-api.md) — v2 has no default export; use `new PDFParse({data}).getText()`. v1-style import breaks typecheck + runtime.
 - [Candidate email uniqueness](candidate-email-uniqueness.md) — per-company case-insensitive partial unique index on (company_id, lower(email)) is final guard; create+update routes translate 23505 to friendly 409.
 - [Candidate portal isolation](candidate-portal-isolation.md) — candidate auth is a separate realm (cookie candidate_sid, sess {candidateAccountId}) reusing sessionsTable; portal mounted at /portal* before recruiter gate.
+- [expo-router typed routes](expo-router-typed-routes.md) — new route href fails typecheck until the mobile workflow runs and regenerates .expo/types/router.d.ts; lib hook "no exported member" means run typecheck:libs.

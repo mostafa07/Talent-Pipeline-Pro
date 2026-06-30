@@ -1,14 +1,19 @@
 import { Feather } from "@expo/vector-icons";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetJobQueryKey,
+  getListJobsQueryKey,
   useGetJob,
   useListJobApplications,
   useListStages,
+  useUpdateJob,
   type Application,
   type Stage,
 } from "@workspace/api-client-react";
+import * as Haptics from "expo-haptics";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -24,6 +29,8 @@ import {
 } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 
+const JOB_STATUSES = ["open", "draft", "closed"] as const;
+
 export default function JobPipelineScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -31,9 +38,11 @@ export default function JobPipelineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const jobId = Number(id);
 
+  const qc = useQueryClient();
   const jobQuery = useGetJob(jobId);
   const stagesQuery = useListStages(jobId);
   const appsQuery = useListJobApplications(jobId);
+  const updateJob = useUpdateJob();
 
   const job = jobQuery.data;
   const stages: Stage[] = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
@@ -47,6 +56,20 @@ export default function JobPipelineScreen() {
     jobQuery.refetch();
     stagesQuery.refetch();
     appsQuery.refetch();
+  }
+
+  function changeStatus(status: string) {
+    if (!job || job.status === status || updateJob.isPending) return;
+    if (Platform.OS !== "web") Haptics.selectionAsync();
+    updateJob.mutate(
+      { jobId, data: { status } },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: getGetJobQueryKey(jobId) });
+          qc.invalidateQueries({ queryKey: getListJobsQueryKey() });
+        },
+      },
+    );
   }
 
   function renderBody() {
@@ -69,6 +92,30 @@ export default function JobPipelineScreen() {
               {job.location ? (
                 <Text style={[styles.headMetaText, { color: colors.mutedForeground }]}>· {job.location}</Text>
               ) : null}
+            </View>
+            <View style={styles.statusRow}>
+              {JOB_STATUSES.map((s) => {
+                const active = job.status === s;
+                return (
+                  <Pressable
+                    key={s}
+                    onPress={() => changeStatus(s)}
+                    disabled={active || updateJob.isPending}
+                    testID={`job-status-${s}`}
+                    style={[
+                      styles.statusChip,
+                      {
+                        backgroundColor: active ? colors.primary : colors.secondary,
+                        borderRadius: 999,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.statusText, { color: active ? colors.primaryForeground : colors.foreground }]}>
+                      {titleCase(s)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         ) : null}
@@ -148,6 +195,9 @@ const styles = StyleSheet.create({
   jobTitle: { fontSize: 22, fontFamily: "Inter_700Bold", letterSpacing: -0.4 },
   headMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
   headMetaText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  statusRow: { flexDirection: "row", gap: 8, marginTop: 4 },
+  statusChip: { paddingHorizontal: 16, paddingVertical: 8 },
+  statusText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   stageHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   stageHeadLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },

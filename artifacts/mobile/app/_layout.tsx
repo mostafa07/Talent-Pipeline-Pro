@@ -53,6 +53,10 @@ function AppStack() {
       <Stack.Screen name="job/[id]" options={{ title: "Pipeline" }} />
       <Stack.Screen name="application/[id]" options={{ title: "Candidate" }} />
       <Stack.Screen name="candidate/[id]" options={{ title: "Profile" }} />
+      <Stack.Screen
+        name="create-company"
+        options={{ title: "New workspace", presentation: "modal" }}
+      />
     </Stack>
   );
 }

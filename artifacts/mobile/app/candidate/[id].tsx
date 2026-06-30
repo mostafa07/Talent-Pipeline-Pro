@@ -1,24 +1,35 @@
 import { Feather } from "@expo/vector-icons";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetCandidateQueryKey,
+  useCreateResume,
   useGetCandidate,
+  useUpdateCandidate,
   type Application,
+  type Candidate,
   type Resume,
 } from "@workspace/api-client-react";
+import * as Haptics from "expo-haptics";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   Linking,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import {
   Avatar,
   Badge,
+  Button,
   Card,
   ErrorState,
   LoadingState,
@@ -32,10 +43,19 @@ export default function CandidateDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const qc = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const candidateId = Number(id);
 
   const { data: candidate, isLoading, isError, refetch } = useGetCandidate(candidateId);
+  const [editOpen, setEditOpen] = useState(false);
+  const [docOpen, setDocOpen] = useState(false);
+  const updateCandidate = useUpdateCandidate();
+  const createResume = useCreateResume();
+
+  function invalidate() {
+    qc.invalidateQueries({ queryKey: getGetCandidateQueryKey(candidateId) });
+  }
 
   if (isLoading) {
     return (
@@ -79,6 +99,13 @@ export default function CandidateDetailScreen() {
               {candidate.currentCompany ? ` · ${candidate.currentCompany}` : ""}
             </Text>
           ) : null}
+          <Button
+            label="Edit profile"
+            icon="edit-2"
+            variant="secondary"
+            onPress={() => setEditOpen(true)}
+            testID="edit-profile-open"
+          />
         </View>
 
         {contacts.length > 0 ? (
@@ -131,6 +158,13 @@ export default function CandidateDetailScreen() {
           <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>
             DOCUMENTS ({resumes.length})
           </Text>
+          <Button
+            label="Add document"
+            icon="upload"
+            variant="secondary"
+            onPress={() => setDocOpen(true)}
+            testID="add-document-open"
+          />
           {resumes.length === 0 ? (
             <Text style={[styles.empty, { color: colors.mutedForeground }]}>No documents on file.</Text>
           ) : (
@@ -158,8 +192,276 @@ export default function CandidateDetailScreen() {
           )}
         </View>
       </ScrollView>
+
+      <EditProfileModal
+        visible={editOpen}
+        candidate={candidate}
+        onClose={() => setEditOpen(false)}
+        pending={updateCandidate.isPending}
+        error={updateCandidate.isError}
+        onSubmit={(data) =>
+          updateCandidate.mutate(
+            { candidateId, data },
+            {
+              onSuccess: () => {
+                if (Platform.OS !== "web")
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                setEditOpen(false);
+                invalidate();
+              },
+            },
+          )
+        }
+      />
+
+      <AddDocumentModal
+        visible={docOpen}
+        onClose={() => setDocOpen(false)}
+        pending={createResume.isPending}
+        error={createResume.isError}
+        onSubmit={(data) =>
+          createResume.mutate(
+            { candidateId, data },
+            {
+              onSuccess: () => {
+                if (Platform.OS !== "web")
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                setDocOpen(false);
+                invalidate();
+              },
+            },
+          )
+        }
+      />
     </View>
   );
+}
+
+function ModalShell({
+  title,
+  onClose,
+  closeTestID,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  closeTestID: string;
+  children: React.ReactNode;
+}) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.modal, { backgroundColor: colors.background }]}>
+      <View style={styles.modalHead}>
+        <Text style={[styles.modalTitle, { color: colors.foreground }]}>{title}</Text>
+        <Pressable onPress={onClose} testID={closeTestID} hitSlop={10}>
+          <Feather name="x" size={22} color={colors.mutedForeground} />
+        </Pressable>
+      </View>
+      <KeyboardAwareScrollViewCompat
+        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 18 }}
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={20}
+      >
+        {children}
+      </KeyboardAwareScrollViewCompat>
+    </View>
+  );
+}
+
+function LabeledInput({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  testID,
+  required,
+  multiline,
+  autoCapitalize,
+  keyboardType,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (t: string) => void;
+  placeholder?: string;
+  testID?: string;
+  required?: boolean;
+  multiline?: boolean;
+  autoCapitalize?: "none" | "sentences" | "words" | "characters";
+  keyboardType?: "default" | "email-address" | "url" | "phone-pad";
+}) {
+  const colors = useColors();
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={[styles.label, { color: colors.foreground }]}>
+        {label}
+        {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
+      </Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.mutedForeground}
+        multiline={multiline}
+        autoCapitalize={autoCapitalize}
+        keyboardType={keyboardType}
+        style={[
+          multiline ? styles.textarea : styles.input,
+          { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius },
+        ]}
+        testID={testID}
+      />
+    </View>
+  );
+}
+
+interface ProfileForm {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  currentTitle: string;
+  currentCompany: string;
+  location: string;
+  linkedinUrl: string;
+}
+
+function EditProfileModal({
+  visible,
+  candidate,
+  onClose,
+  onSubmit,
+  pending,
+  error,
+}: {
+  visible: boolean;
+  candidate: Candidate;
+  onClose: () => void;
+  onSubmit: (data: Record<string, string>) => void;
+  pending: boolean;
+  error: boolean;
+}) {
+  const colors = useColors();
+  const [form, setForm] = useState<ProfileForm>(emptyForm());
+
+  React.useEffect(() => {
+    if (visible) {
+      setForm({
+        firstName: candidate.firstName ?? "",
+        lastName: candidate.lastName ?? "",
+        email: candidate.email ?? "",
+        phone: candidate.phone ?? "",
+        currentTitle: candidate.currentTitle ?? "",
+        currentCompany: candidate.currentCompany ?? "",
+        location: candidate.location ?? "",
+        linkedinUrl: candidate.linkedinUrl ?? "",
+      });
+    }
+  }, [visible, candidate]);
+
+  function set(key: keyof ProfileForm) {
+    return (t: string) => setForm((f) => ({ ...f, [key]: t }));
+  }
+
+  function submit() {
+    const data: Record<string, string> = {};
+    (Object.keys(form) as (keyof ProfileForm)[]).forEach((k) => {
+      const v = form[k].trim();
+      if (v) data[k] = v;
+    });
+    onSubmit(data);
+  }
+
+  const valid = form.firstName.trim() && form.lastName.trim();
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="formSheet" onRequestClose={onClose}>
+      <ModalShell title="Edit profile" onClose={onClose} closeTestID="edit-profile-close">
+        <LabeledInput label="First name" required value={form.firstName} onChangeText={set("firstName")} testID="profile-first" />
+        <LabeledInput label="Last name" required value={form.lastName} onChangeText={set("lastName")} testID="profile-last" />
+        <LabeledInput label="Email" value={form.email} onChangeText={set("email")} autoCapitalize="none" keyboardType="email-address" testID="profile-email" />
+        <LabeledInput label="Phone" value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" testID="profile-phone" />
+        <LabeledInput label="Current title" value={form.currentTitle} onChangeText={set("currentTitle")} testID="profile-title" />
+        <LabeledInput label="Current company" value={form.currentCompany} onChangeText={set("currentCompany")} testID="profile-company" />
+        <LabeledInput label="Location" value={form.location} onChangeText={set("location")} testID="profile-location" />
+        <LabeledInput label="LinkedIn URL" value={form.linkedinUrl} onChangeText={set("linkedinUrl")} autoCapitalize="none" keyboardType="url" testID="profile-linkedin" />
+        <Button label="Save changes" icon="check" onPress={submit} disabled={!valid} loading={pending} testID="profile-submit" />
+        {error ? (
+          <Text style={[styles.error, { color: colors.destructive }]}>Could not save changes. Please try again.</Text>
+        ) : null}
+      </ModalShell>
+    </Modal>
+  );
+}
+
+function AddDocumentModal({
+  visible,
+  onClose,
+  onSubmit,
+  pending,
+  error,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSubmit: (data: { fileName: string; fileUrl?: string; content?: string }) => void;
+  pending: boolean;
+  error: boolean;
+}) {
+  const colors = useColors();
+  const [fileName, setFileName] = useState("");
+  const [fileUrl, setFileUrl] = useState("");
+  const [content, setContent] = useState("");
+
+  React.useEffect(() => {
+    if (visible) {
+      setFileName("");
+      setFileUrl("");
+      setContent("");
+    }
+  }, [visible]);
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="formSheet" onRequestClose={onClose}>
+      <ModalShell title="Add document" onClose={onClose} closeTestID="add-document-close">
+        <Text style={[styles.intro, { color: colors.mutedForeground }]}>
+          Record a resume or document. Provide a link to the file or paste its text content.
+        </Text>
+        <LabeledInput label="File name" required value={fileName} onChangeText={setFileName} placeholder="resume.pdf" testID="doc-filename" />
+        <LabeledInput label="File URL" value={fileUrl} onChangeText={setFileUrl} placeholder="https://..." autoCapitalize="none" keyboardType="url" testID="doc-url" />
+        <LabeledInput label="Content" value={content} onChangeText={setContent} placeholder="Paste resume text (optional)" multiline testID="doc-content" />
+        <Button
+          label="Save document"
+          icon="check"
+          onPress={() =>
+            onSubmit({
+              fileName: fileName.trim(),
+              fileUrl: fileUrl.trim() || undefined,
+              content: content.trim() || undefined,
+            })
+          }
+          disabled={!fileName.trim()}
+          loading={pending}
+          testID="doc-submit"
+        />
+        {error ? (
+          <Text style={[styles.error, { color: colors.destructive }]}>Could not save the document. Please try again.</Text>
+        ) : null}
+      </ModalShell>
+    </Modal>
+  );
+}
+
+function emptyForm(): ProfileForm {
+  return {
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    currentTitle: "",
+    currentCompany: "",
+    location: "",
+    linkedinUrl: "",
+  };
 }
 
 const styles = StyleSheet.create({
@@ -175,4 +477,12 @@ const styles = StyleSheet.create({
   appTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   appMeta: { fontSize: 13, fontFamily: "Inter_400Regular" },
   fileIcon: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
+  modal: { flex: 1 },
+  modalHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: Platform.OS === "web" ? 24 : 16, paddingBottom: 12 },
+  modalTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  label: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  intro: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 21 },
+  input: { height: 46, paddingHorizontal: 14, fontSize: 15, fontFamily: "Inter_400Regular" },
+  textarea: { minHeight: 100, maxHeight: 220, padding: 12, fontSize: 15, fontFamily: "Inter_400Regular", textAlignVertical: "top" },
+  error: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
 });

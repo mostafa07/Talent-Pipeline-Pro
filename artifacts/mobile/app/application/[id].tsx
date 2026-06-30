@@ -2,19 +2,27 @@ import { Feather } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetApplicationQueryKey,
+  getListEmailsQueryKey,
   getListFeedbackQueryKey,
+  getListInterviewsQueryKey,
   getListJobApplicationsQueryKey,
   getListNotesQueryKey,
   getListStagesQueryKey,
   useAnalyzeApplication,
   useCreateFeedback,
+  useCreateInterview,
   useCreateNote,
   useGetApplication,
+  useListEmails,
   useListFeedback,
+  useListInterviews,
   useListNotes,
   useListStages,
+  useSendEmail,
   useUpdateApplication,
+  type EmailMessage,
   type Feedback,
+  type Interview,
   type Note,
   type Stage,
 } from "@workspace/api-client-react";
@@ -23,6 +31,8 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -50,6 +60,22 @@ import { useColors } from "@/hooks/useColors";
 const RECOMMENDATIONS = ["hire", "maybe", "no_hire"] as const;
 type Recommendation = (typeof RECOMMENDATIONS)[number];
 
+const RATINGS = [1, 2, 3, 4, 5] as const;
+const INTERVIEW_TYPES = ["phone", "video", "technical", "onsite"] as const;
+type InterviewType = (typeof INTERVIEW_TYPES)[number];
+
+const STATUS_ACTIONS = [
+  { value: "hired", label: "Mark hired", confirm: "Mark this candidate as hired?" },
+  { value: "rejected", label: "Reject", confirm: "Reject this candidate?" },
+  { value: "withdrawn", label: "Withdrawn", confirm: "Mark this application as withdrawn?" },
+] as const;
+
+function interviewStatusTone(status?: string | null) {
+  if (status === "completed") return "success" as const;
+  if (status === "cancelled") return "muted" as const;
+  return "info" as const;
+}
+
 export default function ApplicationDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -66,18 +92,29 @@ export default function ApplicationDetailScreen() {
   });
   const notesQuery = useListNotes(applicationId);
   const feedbackQuery = useListFeedback(applicationId);
+  const interviewsQuery = useListInterviews(applicationId);
+  const emailsQuery = useListEmails(applicationId);
 
   const stages: Stage[] = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
   const notes: Note[] = notesQuery.data ?? [];
   const feedback: Feedback[] = feedbackQuery.data ?? [];
+  const interviews: Interview[] = [...(interviewsQuery.data ?? [])].sort(
+    (a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime(),
+  );
+  const emails: EmailMessage[] = emailsQuery.data ?? [];
 
   const [noteText, setNoteText] = useState("");
   const [recommendation, setRecommendation] = useState<Recommendation>("hire");
+  const [rating, setRating] = useState(4);
   const [comment, setComment] = useState("");
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
 
   const updateApp = useUpdateApplication();
   const createNote = useCreateNote();
   const createFeedback = useCreateFeedback();
+  const createInterview = useCreateInterview();
+  const sendEmail = useSendEmail();
   const analyze = useAnalyzeApplication();
 
   function invalidate(keys: Array<readonly unknown[]>) {
@@ -118,13 +155,72 @@ export default function ApplicationDetailScreen() {
     createFeedback.mutate(
       {
         applicationId,
-        data: { recommendation, comment: comment.trim() || undefined },
+        data: { recommendation, rating, comment: comment.trim() || undefined },
       },
       {
         onSuccess: () => {
           setComment("");
           if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           invalidate([getListFeedbackQueryKey(applicationId)]);
+        },
+      },
+    );
+  }
+
+  function changeStatus(status: string, confirm: string) {
+    if (app?.status === status) return;
+    Alert.alert("Update status", confirm, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Confirm",
+        onPress: () =>
+          updateApp.mutate(
+            { applicationId, data: { status } },
+            {
+              onSuccess: () => {
+                if (Platform.OS !== "web")
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                invalidate([
+                  getGetApplicationQueryKey(applicationId),
+                  getListJobApplicationsQueryKey(jobId),
+                  getListEmailsQueryKey(applicationId),
+                ]);
+              },
+            },
+          ),
+      },
+    ]);
+  }
+
+  function scheduleInterview(data: {
+    scheduledAt: string;
+    type: InterviewType;
+    interviewerName?: string;
+    location?: string;
+    notes?: string;
+  }) {
+    createInterview.mutate(
+      { applicationId, data },
+      {
+        onSuccess: () => {
+          if (Platform.OS !== "web")
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          setScheduleOpen(false);
+          invalidate([getListInterviewsQueryKey(applicationId)]);
+        },
+      },
+    );
+  }
+
+  function submitEmail(subject: string, body: string) {
+    sendEmail.mutate(
+      { applicationId, data: { subject, body } },
+      {
+        onSuccess: () => {
+          if (Platform.OS !== "web")
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          setEmailOpen(false);
+          invalidate([getListEmailsQueryKey(applicationId)]);
         },
       },
     );
@@ -327,6 +423,28 @@ export default function ApplicationDetailScreen() {
                 );
               })}
             </View>
+            <View style={styles.ratingRow}>
+              {RATINGS.map((n) => {
+                const active = n <= rating;
+                return (
+                  <Pressable
+                    key={n}
+                    onPress={() => setRating(n)}
+                    testID={`rating-${n}`}
+                    hitSlop={6}
+                  >
+                    <Feather
+                      name="star"
+                      size={26}
+                      color={active ? colors.warning : colors.muted}
+                    />
+                  </Pressable>
+                );
+              })}
+              <Text style={[styles.ratingLabel, { color: colors.mutedForeground }]}>
+                {rating}/5
+              </Text>
+            </View>
             <TextInput
               value={comment}
               onChangeText={setComment}
@@ -356,7 +474,19 @@ export default function ApplicationDetailScreen() {
                   <Text style={[styles.author, { color: colors.foreground }]}>{f.authorName ?? "Team member"}</Text>
                   <Badge label={titleCase(f.recommendation)} tone={recommendationTone(f.recommendation)} />
                 </View>
-                {f.comment ? <Text style={[styles.body, { color: colors.foreground }]}>{f.comment}</Text> : null}
+                {typeof f.rating === "number" ? (
+                  <View style={[styles.starsRow, { marginTop: 6 }]}>
+                    {RATINGS.map((n) => (
+                      <Feather
+                        key={n}
+                        name="star"
+                        size={14}
+                        color={n <= (f.rating ?? 0) ? colors.warning : colors.muted}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+                {f.comment ? <Text style={[styles.body, { color: colors.foreground, marginTop: 6 }]}>{f.comment}</Text> : null}
                 <Text style={[styles.time, { color: colors.mutedForeground, marginTop: 6 }]}>
                   {relativeTime(f.createdAt)}
                 </Text>
@@ -364,9 +494,402 @@ export default function ApplicationDetailScreen() {
             ))
           )}
         </Section>
+
+        <Section title="Interviews" colors={colors}>
+          <Button
+            label="Schedule interview"
+            icon="calendar"
+            variant="secondary"
+            onPress={() => setScheduleOpen(true)}
+            testID="interview-schedule-open"
+          />
+          {interviews.length === 0 ? (
+            <Text style={[styles.empty, { color: colors.mutedForeground }]}>No interviews scheduled.</Text>
+          ) : (
+            interviews.map((iv) => (
+              <View key={iv.id} style={[styles.itemCard, { borderColor: colors.border, borderRadius: colors.radius + 2 }]}>
+                <View style={styles.itemHead}>
+                  <Text style={[styles.author, { color: colors.foreground }]}>{titleCase(iv.type)}</Text>
+                  <Badge label={titleCase(iv.status)} tone={interviewStatusTone(iv.status)} />
+                </View>
+                <Text style={[styles.body, { color: colors.foreground, marginTop: 4 }]}>
+                  {formatDateTime(iv.scheduledAt)}
+                </Text>
+                {iv.interviewerName ? (
+                  <Text style={[styles.metaLine, { color: colors.mutedForeground }]}>
+                    With {iv.interviewerName}
+                  </Text>
+                ) : null}
+                {iv.location ? (
+                  <Text style={[styles.metaLine, { color: colors.mutedForeground }]}>{iv.location}</Text>
+                ) : null}
+                {iv.notes ? (
+                  <Text style={[styles.body, { color: colors.foreground, marginTop: 6 }]}>{iv.notes}</Text>
+                ) : null}
+              </View>
+            ))
+          )}
+        </Section>
+
+        <Section title="Emails" colors={colors}>
+          <Button
+            label="Compose email"
+            icon="mail"
+            variant="secondary"
+            onPress={() => setEmailOpen(true)}
+            testID="email-compose-open"
+          />
+          {emails.length === 0 ? (
+            <Text style={[styles.empty, { color: colors.mutedForeground }]}>No emails sent yet.</Text>
+          ) : (
+            emails.map((em) => (
+              <View key={em.id} style={[styles.itemCard, { borderColor: colors.border, borderRadius: colors.radius + 2 }]}>
+                <View style={styles.itemHead}>
+                  <Text style={[styles.author, { color: colors.foreground }]} numberOfLines={1}>
+                    {em.subject}
+                  </Text>
+                  <Badge
+                    label={em.type === "status_change" ? "Auto" : "Manual"}
+                    tone={em.type === "status_change" ? "info" : "muted"}
+                  />
+                </View>
+                <Text style={[styles.body, { color: colors.foreground, marginTop: 4 }]}>{em.body}</Text>
+                <Text style={[styles.time, { color: colors.mutedForeground, marginTop: 6 }]}>
+                  {[em.toEmail, relativeTime(em.createdAt)].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            ))
+          )}
+        </Section>
+
+        <Section title="Status" colors={colors}>
+          <View style={styles.statusRow}>
+            {STATUS_ACTIONS.map((s) => {
+              const active = app?.status === s.value;
+              return (
+                <Pressable
+                  key={s.value}
+                  onPress={() => changeStatus(s.value, s.confirm)}
+                  disabled={active || updateApp.isPending}
+                  testID={`status-${s.value}`}
+                  style={[
+                    styles.statusChip,
+                    {
+                      backgroundColor: active ? colors.primary : colors.secondary,
+                      borderRadius: colors.radius,
+                      opacity: active ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.statusText, { color: active ? colors.primaryForeground : colors.foreground }]}>
+                    {s.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Section>
       </KeyboardAwareScrollViewCompat>
+
+      <ScheduleInterviewModal
+        visible={scheduleOpen}
+        onClose={() => setScheduleOpen(false)}
+        onSubmit={scheduleInterview}
+        pending={createInterview.isPending}
+        error={createInterview.isError}
+      />
+      <ComposeEmailModal
+        visible={emailOpen}
+        onClose={() => setEmailOpen(false)}
+        onSubmit={submitEmail}
+        pending={sendEmail.isPending}
+        error={sendEmail.isError}
+        defaultTo={app?.candidate?.email ?? null}
+      />
     </View>
   );
+}
+
+function ScheduleInterviewModal({
+  visible,
+  onClose,
+  onSubmit,
+  pending,
+  error,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSubmit: (data: {
+    scheduledAt: string;
+    type: InterviewType;
+    interviewerName?: string;
+    location?: string;
+    notes?: string;
+  }) => void;
+  pending: boolean;
+  error: boolean;
+}) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [type, setType] = useState<InterviewType>("video");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [interviewerName, setInterviewerName] = useState("");
+  const [location, setLocation] = useState("");
+  const [notes, setNotes] = useState("");
+
+  React.useEffect(() => {
+    if (visible) {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      setType("video");
+      setDate(`${yyyy}-${mm}-${dd}`);
+      setTime("10:00");
+      setInterviewerName("");
+      setLocation("");
+      setNotes("");
+    }
+  }, [visible]);
+
+  const parsed = parseDateTime(date, time);
+  const valid = parsed !== null;
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="formSheet" onRequestClose={onClose}>
+      <View style={[modalStyles.modal, { backgroundColor: colors.background }]}>
+        <View style={modalStyles.head}>
+          <Text style={[modalStyles.title, { color: colors.foreground }]}>Schedule interview</Text>
+          <Pressable onPress={onClose} testID="interview-close" hitSlop={10}>
+            <Feather name="x" size={22} color={colors.mutedForeground} />
+          </Pressable>
+        </View>
+        <KeyboardAwareScrollViewCompat
+          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 18 }}
+          keyboardShouldPersistTaps="handled"
+          bottomOffset={20}
+        >
+          <View style={{ gap: 8 }}>
+            <Text style={[modalStyles.label, { color: colors.foreground }]}>Type</Text>
+            <View style={modalStyles.chipWrap}>
+              {INTERVIEW_TYPES.map((t) => {
+                const active = type === t;
+                return (
+                  <Pressable
+                    key={t}
+                    onPress={() => setType(t)}
+                    style={[modalStyles.chip, { backgroundColor: active ? colors.primary : colors.secondary, borderRadius: 999 }]}
+                  >
+                    <Text style={[modalStyles.chipText, { color: active ? colors.primaryForeground : colors.foreground }]}>
+                      {titleCase(t)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          <View style={modalStyles.twoCol}>
+            <View style={{ flex: 1, gap: 8 }}>
+              <Text style={[modalStyles.label, { color: colors.foreground }]}>Date</Text>
+              <TextInput
+                value={date}
+                onChangeText={setDate}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="none"
+                style={[modalStyles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius }]}
+                testID="interview-date"
+              />
+            </View>
+            <View style={{ flex: 1, gap: 8 }}>
+              <Text style={[modalStyles.label, { color: colors.foreground }]}>Time</Text>
+              <TextInput
+                value={time}
+                onChangeText={setTime}
+                placeholder="HH:MM"
+                placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="none"
+                style={[modalStyles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius }]}
+                testID="interview-time"
+              />
+            </View>
+          </View>
+          <View style={{ gap: 8 }}>
+            <Text style={[modalStyles.label, { color: colors.foreground }]}>Interviewer (optional)</Text>
+            <TextInput
+              value={interviewerName}
+              onChangeText={setInterviewerName}
+              placeholder="Name"
+              placeholderTextColor={colors.mutedForeground}
+              style={[modalStyles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius }]}
+              testID="interview-interviewer"
+            />
+          </View>
+          <View style={{ gap: 8 }}>
+            <Text style={[modalStyles.label, { color: colors.foreground }]}>Location / link (optional)</Text>
+            <TextInput
+              value={location}
+              onChangeText={setLocation}
+              placeholder="Zoom, office, etc."
+              placeholderTextColor={colors.mutedForeground}
+              style={[modalStyles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius }]}
+              testID="interview-location"
+            />
+          </View>
+          <View style={{ gap: 8 }}>
+            <Text style={[modalStyles.label, { color: colors.foreground }]}>Notes (optional)</Text>
+            <TextInput
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="Agenda, focus areas"
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              style={[modalStyles.textarea, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius }]}
+              testID="interview-notes"
+            />
+          </View>
+          {!valid && (date || time) ? (
+            <Text style={[modalStyles.error, { color: colors.destructive }]}>
+              Enter a valid date (YYYY-MM-DD) and time (HH:MM).
+            </Text>
+          ) : null}
+          <Button
+            label="Schedule"
+            icon="calendar"
+            onPress={() =>
+              parsed &&
+              onSubmit({
+                scheduledAt: parsed,
+                type,
+                interviewerName: interviewerName.trim() || undefined,
+                location: location.trim() || undefined,
+                notes: notes.trim() || undefined,
+              })
+            }
+            disabled={!valid}
+            loading={pending}
+            testID="interview-submit"
+          />
+          {error ? (
+            <Text style={[modalStyles.error, { color: colors.destructive }]}>
+              Could not schedule the interview. Please try again.
+            </Text>
+          ) : null}
+        </KeyboardAwareScrollViewCompat>
+      </View>
+    </Modal>
+  );
+}
+
+function ComposeEmailModal({
+  visible,
+  onClose,
+  onSubmit,
+  pending,
+  error,
+  defaultTo,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSubmit: (subject: string, body: string) => void;
+  pending: boolean;
+  error: boolean;
+  defaultTo: string | null;
+}) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+
+  React.useEffect(() => {
+    if (visible) {
+      setSubject("");
+      setBody("");
+    }
+  }, [visible]);
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="formSheet" onRequestClose={onClose}>
+      <View style={[modalStyles.modal, { backgroundColor: colors.background }]}>
+        <View style={modalStyles.head}>
+          <Text style={[modalStyles.title, { color: colors.foreground }]}>Compose email</Text>
+          <Pressable onPress={onClose} testID="email-close" hitSlop={10}>
+            <Feather name="x" size={22} color={colors.mutedForeground} />
+          </Pressable>
+        </View>
+        <KeyboardAwareScrollViewCompat
+          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 18 }}
+          keyboardShouldPersistTaps="handled"
+          bottomOffset={20}
+        >
+          {defaultTo ? (
+            <Text style={[modalStyles.toLine, { color: colors.mutedForeground }]}>To: {defaultTo}</Text>
+          ) : null}
+          <View style={{ gap: 8 }}>
+            <Text style={[modalStyles.label, { color: colors.foreground }]}>Subject</Text>
+            <TextInput
+              value={subject}
+              onChangeText={setSubject}
+              placeholder="Subject"
+              placeholderTextColor={colors.mutedForeground}
+              style={[modalStyles.input, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius }]}
+              testID="email-subject"
+              autoFocus
+            />
+          </View>
+          <View style={{ gap: 8 }}>
+            <Text style={[modalStyles.label, { color: colors.foreground }]}>Message</Text>
+            <TextInput
+              value={body}
+              onChangeText={setBody}
+              placeholder="Write your message"
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              style={[modalStyles.bodyArea, { color: colors.foreground, backgroundColor: colors.secondary, borderRadius: colors.radius }]}
+              testID="email-body"
+            />
+          </View>
+          <Button
+            label="Send email"
+            icon="send"
+            onPress={() => onSubmit(subject.trim(), body.trim())}
+            disabled={!subject.trim() || !body.trim()}
+            loading={pending}
+            testID="email-submit"
+          />
+          {error ? (
+            <Text style={[modalStyles.error, { color: colors.destructive }]}>
+              Could not send the email. Please try again.
+            </Text>
+          ) : null}
+        </KeyboardAwareScrollViewCompat>
+      </View>
+    </Modal>
+  );
+}
+
+function parseDateTime(date: string, time: string): string | null {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+  const tm = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!dm || !tm) return null;
+  const [, y, mo, d] = dm;
+  const [, h, mi] = tm;
+  const dt = new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi));
+  if (Number.isNaN(dt.getTime())) return null;
+  return dt.toISOString();
+}
+
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 function Section({
@@ -414,4 +937,27 @@ const styles = StyleSheet.create({
   recChip: { flex: 1, paddingVertical: 10, alignItems: "center" },
   recText: { fontSize: 14, fontFamily: "Inter_500Medium" },
   commentInput: { minHeight: 64, maxHeight: 140, padding: 12, fontSize: 15, fontFamily: "Inter_400Regular", textAlignVertical: "top" },
+  ratingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  ratingLabel: { fontSize: 13, fontFamily: "Inter_500Medium", marginLeft: 6 },
+  starsRow: { flexDirection: "row", gap: 3 },
+  metaLine: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  statusRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  statusChip: { flexGrow: 1, paddingVertical: 12, paddingHorizontal: 12, alignItems: "center" },
+  statusText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+});
+
+const modalStyles = StyleSheet.create({
+  modal: { flex: 1 },
+  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: Platform.OS === "web" ? 24 : 16, paddingBottom: 12 },
+  title: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  label: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  input: { height: 46, paddingHorizontal: 14, fontSize: 15, fontFamily: "Inter_400Regular" },
+  textarea: { minHeight: 80, maxHeight: 160, padding: 12, fontSize: 15, fontFamily: "Inter_400Regular", textAlignVertical: "top" },
+  bodyArea: { minHeight: 160, maxHeight: 280, padding: 12, fontSize: 15, fontFamily: "Inter_400Regular", textAlignVertical: "top" },
+  chipWrap: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  chip: { paddingHorizontal: 14, paddingVertical: 9 },
+  chipText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  twoCol: { flexDirection: "row", gap: 12 },
+  toLine: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  error: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
 });

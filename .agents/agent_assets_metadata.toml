@@ -6,6 +6,12 @@ uri = "file://artifacts/mobile/assets/images/icon.png"
 type = "image"
 title = "generated_image"
 
+[[generated]]
+id = "MEiXxURPr4uw0fqE9YB16"
+uri = "file://attached_assets/generated_images/talentflow_cover.png"
+type = "image"
+title = "generated_image"
+
 [[outputs]]
 id = "7fmC6cqdlgUmaQWLvTGPl"
 uri = "file://.local/outputs/Talent-Pipeline-Pro.pptx"
@@ -17,3 +23,9 @@ id = "9Okd4JKQDYqCyFSQKGHh1"
 uri = "file://.local/outputs/Talent-Pipeline-Pro.pdf"
 type = "pdf"
 title = "Talent Pipeline Pro.pdf"
+
+[[outputs]]
+id = "-fBXWoXzx0OFjDQrlEmj6"
+uri = "file://attached_assets/generated_images/talentflow_cover.png"
+type = "image"
+title = "TalentFlow Cover Photo"

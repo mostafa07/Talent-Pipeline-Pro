@@ -474,7 +474,8 @@ export const RecommendCandidatesResponseItem = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 }),
   "score": zod.number().describe('0-100 fit score'),
   "reason": zod.string()
@@ -553,7 +554,8 @@ export const ListCandidatesResponseItem = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 })
 export const ListCandidatesResponse = zod.array(ListCandidatesResponseItem)
 
@@ -588,7 +590,8 @@ export const CreateCandidateResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 })
 
 
@@ -656,7 +659,8 @@ export const GetCandidateResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 }).nullish(),
   "jobTitle": zod.string().nullish()
 })).optional()
@@ -696,7 +700,8 @@ export const UpdateCandidateResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 })
 
 
@@ -730,7 +735,8 @@ export const RestoreCandidateResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 })
 
 
@@ -913,7 +919,8 @@ export const ListJobApplicationsResponseItem = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 }).nullish(),
   "jobTitle": zod.string().nullish()
 })
@@ -962,7 +969,8 @@ export const CreateApplicationResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 }).nullish(),
   "jobTitle": zod.string().nullish()
 })
@@ -1004,7 +1012,8 @@ export const GetApplicationResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 }).nullish(),
   "job": zod.object({
   "id": zod.number(),
@@ -1077,7 +1086,8 @@ export const UpdateApplicationResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 }).nullish(),
   "jobTitle": zod.string().nullish()
 })
@@ -1129,7 +1139,8 @@ export const AnalyzeApplicationResponse = zod.object({
   "linkedinUrl": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "archivedAt": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "screeningFlag": zod.string().nullish().describe('Best AI screening flag across this candidate\'s applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.')
 }).nullish(),
   "jobTitle": zod.string().nullish()
 })

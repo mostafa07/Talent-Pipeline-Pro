@@ -310,3 +310,101 @@ describe("candidate deletion cascade and authorization", () => {
     await deleteTestUser(outsider.id);
   });
 });
+
+describe("candidate list aggregate screening flag", () => {
+  let user: TestUser;
+  let companyId: number;
+  let jobId: number;
+
+  beforeAll(async () => {
+    user = await createTestUser();
+    const company = await createCompanyDirect("Screening Flag Co");
+    companyId = company.id;
+    await addMemberDirect(companyId, user.id, "admin");
+
+    const jobRes = await request(app)
+      .post("/api/jobs")
+      .set(...user.authHeader)
+      .send({ companyId, title: "Data Scientist" });
+    jobId = jobRes.body.id;
+  });
+
+  afterAll(async () => {
+    await deleteCompany(companyId);
+    await deleteTestUser(user.id);
+  });
+
+  async function createCandidateWithFlags(
+    name: string,
+    flags: Array<"recommended" | "review" | "unlikely">,
+  ): Promise<number> {
+    const candidateRes = await request(app)
+      .post("/api/candidates")
+      .set(...user.authHeader)
+      .send({ companyId, firstName: name, lastName: "Tester" });
+    const candidateId: number = candidateRes.body.id;
+
+    for (const flag of flags) {
+      const appRes = await request(app)
+        .post("/api/applications")
+        .set(...user.authHeader)
+        .send({ jobId, candidateId, source: "referral" });
+      await db
+        .update(applicationsTable)
+        .set({ screeningFlag: flag })
+        .where(eq(applicationsTable.id, appRes.body.id));
+    }
+    return candidateId;
+  }
+
+  it("returns the best flag across a candidate's applications", async () => {
+    // unlikely + review + recommended => recommended wins
+    const bestId = await createCandidateWithFlags("Aggregate", [
+      "unlikely",
+      "review",
+      "recommended",
+    ]);
+    // unlikely + review => review wins
+    const reviewId = await createCandidateWithFlags("Review", [
+      "unlikely",
+      "review",
+    ]);
+    // only unlikely
+    const unlikelyId = await createCandidateWithFlags("Unlikely", ["unlikely"]);
+    // no screened applications => null flag
+    const noFlagId = await createCandidateWithFlags("NoFlag", []);
+
+    const list = await request(app)
+      .get("/api/candidates")
+      .query({ companyId })
+      .set(...user.authHeader);
+    expect(list.status).toBe(200);
+
+    const byId = new Map<number, string | null>(
+      list.body.map((c: { id: number; screeningFlag: string | null }) => [
+        c.id,
+        c.screeningFlag,
+      ]),
+    );
+    expect(byId.get(bestId)).toBe("recommended");
+    expect(byId.get(reviewId)).toBe("review");
+    expect(byId.get(unlikelyId)).toBe("unlikely");
+    expect(byId.get(noFlagId)).toBeNull();
+  });
+
+  it("does not leak screening flags across companies", async () => {
+    const otherUser = await createTestUser();
+    const otherCompany = await createCompanyDirect("Other Screening Co");
+    await addMemberDirect(otherCompany.id, otherUser.id, "admin");
+
+    const list = await request(app)
+      .get("/api/candidates")
+      .query({ companyId: otherCompany.id })
+      .set(...otherUser.authHeader);
+    expect(list.status).toBe(200);
+    expect(list.body).toHaveLength(0);
+
+    await deleteCompany(otherCompany.id);
+    await deleteTestUser(otherUser.id);
+  });
+});

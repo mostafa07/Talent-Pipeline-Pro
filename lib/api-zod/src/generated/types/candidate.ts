@@ -28,4 +28,9 @@ export interface Candidate {
   /** @nullable */
   archivedAt?: string | null;
   createdAt: string;
+  /**
+     * Best AI screening flag across this candidate's applications (recommended, review, unlikely). Null when no application has been screened. Only populated by the candidates list endpoint.
+     * @nullable
+     */
+  screeningFlag?: string | null;
 }

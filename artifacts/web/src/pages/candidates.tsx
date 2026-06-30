@@ -270,6 +270,12 @@ export default function Candidates() {
                   </div>
                 </div>
 
+                {candidate.screeningFlag && (
+                  <div className="mb-4">
+                    <ScreeningTag flag={candidate.screeningFlag} />
+                  </div>
+                )}
+
                 <div className="space-y-2 text-sm text-muted-foreground">
                   {candidate.email && (
                     <div className="flex items-center gap-2">
@@ -457,5 +463,22 @@ export default function Candidates() {
         </DialogContent>
       </Dialog>
     </PageTransition>
+  );
+}
+
+function ScreeningTag({ flag }: { flag: string }) {
+  const map: Record<string, string> = {
+    recommended: "bg-green-100 text-green-700 border-green-200",
+    review: "bg-amber-100 text-amber-800 border-amber-200",
+    unlikely: "bg-red-100 text-red-700 border-red-200",
+  };
+  return (
+    <span
+      className={`inline-block px-2 py-0.5 rounded text-xs font-medium border capitalize ${
+        map[flag] ?? "bg-gray-100 text-gray-700 border-gray-200"
+      }`}
+    >
+      {flag}
+    </span>
   );
 }

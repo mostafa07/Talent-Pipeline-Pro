@@ -2101,6 +2101,12 @@ components:
           type: ["string", "null"]
         createdAt:
           type: string
+        screeningFlag:
+          type: ["string", "null"]
+          description: >-
+            Best AI screening flag across this candidate's applications
+            (recommended, review, unlikely). Null when no application has been
+            screened. Only populated by the candidates list endpoint.
     CandidateConflict:
       type: object
       required: [error, existingCandidateId, existingCandidateName]

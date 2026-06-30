@@ -6,7 +6,16 @@ import {
   applicationsTable,
   jobsTable,
 } from "@workspace/db";
-import { and, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   ListCandidatesQueryParams,
   ListCandidatesResponse,
@@ -63,7 +72,10 @@ function isUniqueViolation(err: unknown): boolean {
   return false;
 }
 
-function serializeCandidate(c: typeof candidatesTable.$inferSelect) {
+function serializeCandidate(
+  c: typeof candidatesTable.$inferSelect,
+  screeningFlag: "recommended" | "review" | "unlikely" | null = null,
+) {
   return {
     id: c.id,
     companyId: c.companyId,
@@ -78,6 +90,7 @@ function serializeCandidate(c: typeof candidatesTable.$inferSelect) {
     avatarUrl: c.avatarUrl,
     archivedAt: c.archivedAt ? iso(c.archivedAt) : null,
     createdAt: iso(c.createdAt),
+    screeningFlag,
   };
 }
 
@@ -159,7 +172,51 @@ router.get("/candidates", async (req, res) => {
     .where(and(...conditions))
     .orderBy(sql`${candidatesTable.createdAt} DESC`);
 
-  res.json(ListCandidatesResponse.parse(candidates.map(serializeCandidate)));
+  // Aggregate the best screening flag per candidate across their applications.
+  // Ranking: recommended (1) is best, then review (2), then unlikely (3); the
+  // lowest rank wins. Scoped to this company's candidates only, preserving
+  // multi-tenant isolation.
+  const flagByCandidate = new Map<
+    number,
+    "recommended" | "review" | "unlikely"
+  >();
+  const candidateIds = candidates.map((c) => c.id);
+  if (candidateIds.length > 0) {
+    const rankToFlag = {
+      1: "recommended",
+      2: "review",
+      3: "unlikely",
+    } as const;
+    const flagRows = await db
+      .select({
+        candidateId: applicationsTable.candidateId,
+        bestRank: sql<number>`MIN(CASE ${applicationsTable.screeningFlag}
+          WHEN 'recommended' THEN 1
+          WHEN 'review' THEN 2
+          WHEN 'unlikely' THEN 3
+          ELSE 4 END)`,
+      })
+      .from(applicationsTable)
+      .where(
+        and(
+          inArray(applicationsTable.candidateId, candidateIds),
+          isNotNull(applicationsTable.screeningFlag),
+        ),
+      )
+      .groupBy(applicationsTable.candidateId);
+    for (const row of flagRows) {
+      const flag = rankToFlag[row.bestRank as 1 | 2 | 3];
+      if (flag) flagByCandidate.set(row.candidateId, flag);
+    }
+  }
+
+  res.json(
+    ListCandidatesResponse.parse(
+      candidates.map((c) =>
+        serializeCandidate(c, flagByCandidate.get(c.id) ?? null),
+      ),
+    ),
+  );
 });
 
 router.post("/candidates", async (req, res) => {

@@ -5,6 +5,7 @@ import {
   serial,
   text,
   timestamp,
+  unique,
   varchar,
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
@@ -90,6 +91,22 @@ export const membersTable = pgTable("members", {
     .notNull()
     .defaultNow(),
 });
+
+export const invitationsTable = pgTable(
+  "invitations",
+  {
+    id: serial("id").primaryKey(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => companiesTable.id, { onDelete: "cascade" }),
+    email: varchar("email").notNull(),
+    role: memberRoleEnum("role").notNull().default("recruiter"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [unique().on(table.companyId, table.email)],
+);
 
 export const jobsTable = pgTable("jobs", {
   id: serial("id").primaryKey(),
@@ -251,6 +268,7 @@ export const activityTable = pgTable("activity", {
 
 export type Company = typeof companiesTable.$inferSelect;
 export type Member = typeof membersTable.$inferSelect;
+export type Invitation = typeof invitationsTable.$inferSelect;
 export type Job = typeof jobsTable.$inferSelect;
 export type Stage = typeof stagesTable.$inferSelect;
 export type Candidate = typeof candidatesTable.$inferSelect;

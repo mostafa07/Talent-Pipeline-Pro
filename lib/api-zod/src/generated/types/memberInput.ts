@@ -8,5 +8,6 @@
 
 export interface MemberInput {
   email: string;
+  /** admin, recruiter, or interviewer */
   role: string;
 }

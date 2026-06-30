@@ -7,6 +7,7 @@ import {
   LogoutMobileSessionResponse,
 } from "@workspace/api-zod";
 import { db, usersTable } from "@workspace/db";
+import { applyPendingInvitations } from "../lib/invitations";
 import {
   clearSession,
   getOidcConfig,
@@ -79,6 +80,9 @@ async function upsertUser(claims: Record<string, unknown>) {
       },
     })
     .returning();
+
+  await applyPendingInvitations(user.id, user.email);
+
   return user;
 }
 

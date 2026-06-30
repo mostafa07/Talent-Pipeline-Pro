@@ -46,6 +46,8 @@ import type {
   Interview,
   InterviewInput,
   InterviewUpdate,
+  Invitation,
+  InviteResult,
   Job,
   JobInput,
   JobUpdate,
@@ -54,6 +56,7 @@ import type {
   LogoutSuccess,
   Member,
   MemberInput,
+  MemberRoleInput,
   MobileTokenExchangeRequest,
   MobileTokenExchangeSuccess,
   Note,
@@ -62,7 +65,8 @@ import type {
   ResumeInput,
   Stage,
   StageInput,
-  StageUpdate
+  StageUpdate,
+  SuccessResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -995,9 +999,9 @@ export const getAddMemberUrl = (companyId: number,) => {
 }
 
 export const addMember = async (companyId: number,
-    memberInput: MemberInput, options?: RequestInit): Promise<Member> => {
+    memberInput: MemberInput, options?: RequestInit): Promise<InviteResult> => {
 
-  return customFetch<Member>(getAddMemberUrl(companyId),
+  return customFetch<InviteResult>(getAddMemberUrl(companyId),
   {
     ...options,
     method: 'POST',
@@ -1049,6 +1053,276 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAddMemberMutationOptions(options));
+    }
+
+export const getUpdateMemberUrl = (companyId: number,
+    memberId: number,) => {
+
+
+
+
+  return `/api/companies/${companyId}/members/${memberId}`
+}
+
+export const updateMember = async (companyId: number,
+    memberId: number,
+    memberRoleInput: MemberRoleInput, options?: RequestInit): Promise<Member> => {
+
+  return customFetch<Member>(getUpdateMemberUrl(companyId,memberId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(memberRoleInput)
+  }
+);}
+
+
+
+
+export const getUpdateMemberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMember>>, TError,{companyId: number;memberId: number;data: BodyType<MemberRoleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMember>>, TError,{companyId: number;memberId: number;data: BodyType<MemberRoleInput>}, TContext> => {
+
+const mutationKey = ['updateMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMember>>, {companyId: number;memberId: number;data: BodyType<MemberRoleInput>}> = (props) => {
+          const {companyId,memberId,data} = props ?? {};
+
+          return  updateMember(companyId,memberId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMemberMutationResult = NonNullable<Awaited<ReturnType<typeof updateMember>>>
+    export type UpdateMemberMutationBody = BodyType<MemberRoleInput>
+    export type UpdateMemberMutationError = ErrorType<unknown>
+
+    export const useUpdateMember = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMember>>, TError,{companyId: number;memberId: number;data: BodyType<MemberRoleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMember>>,
+        TError,
+        {companyId: number;memberId: number;data: BodyType<MemberRoleInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateMemberMutationOptions(options));
+    }
+
+export const getRemoveMemberUrl = (companyId: number,
+    memberId: number,) => {
+
+
+
+
+  return `/api/companies/${companyId}/members/${memberId}`
+}
+
+export const removeMember = async (companyId: number,
+    memberId: number, options?: RequestInit): Promise<SuccessResult> => {
+
+  return customFetch<SuccessResult>(getRemoveMemberUrl(companyId,memberId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRemoveMemberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMember>>, TError,{companyId: number;memberId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeMember>>, TError,{companyId: number;memberId: number}, TContext> => {
+
+const mutationKey = ['removeMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeMember>>, {companyId: number;memberId: number}> = (props) => {
+          const {companyId,memberId} = props ?? {};
+
+          return  removeMember(companyId,memberId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeMember>>>
+
+    export type RemoveMemberMutationError = ErrorType<unknown>
+
+    export const useRemoveMember = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMember>>, TError,{companyId: number;memberId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeMember>>,
+        TError,
+        {companyId: number;memberId: number},
+        TContext
+      > => {
+      return useMutation(getRemoveMemberMutationOptions(options));
+    }
+
+export const getListInvitationsUrl = (companyId: number,) => {
+
+
+
+
+  return `/api/companies/${companyId}/invitations`
+}
+
+export const listInvitations = async (companyId: number, options?: RequestInit): Promise<Invitation[]> => {
+
+  return customFetch<Invitation[]>(getListInvitationsUrl(companyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInvitationsQueryKey = (companyId: number,) => {
+    return [
+    `/api/companies/${companyId}/invitations`
+    ] as const;
+    }
+
+
+export const getListInvitationsQueryOptions = <TData = Awaited<ReturnType<typeof listInvitations>>, TError = ErrorType<unknown>>(companyId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInvitationsQueryKey(companyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvitations>>> = ({ signal }) => listInvitations(companyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: companyId !== null && companyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListInvitationsQueryResult = NonNullable<Awaited<ReturnType<typeof listInvitations>>>
+export type ListInvitationsQueryError = ErrorType<unknown>
+
+
+
+export function useListInvitations<TData = Awaited<ReturnType<typeof listInvitations>>, TError = ErrorType<unknown>>(
+ companyId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInvitations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListInvitationsQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCancelInvitationUrl = (companyId: number,
+    invitationId: number,) => {
+
+
+
+
+  return `/api/companies/${companyId}/invitations/${invitationId}`
+}
+
+export const cancelInvitation = async (companyId: number,
+    invitationId: number, options?: RequestInit): Promise<SuccessResult> => {
+
+  return customFetch<SuccessResult>(getCancelInvitationUrl(companyId,invitationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getCancelInvitationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelInvitation>>, TError,{companyId: number;invitationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelInvitation>>, TError,{companyId: number;invitationId: number}, TContext> => {
+
+const mutationKey = ['cancelInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelInvitation>>, {companyId: number;invitationId: number}> = (props) => {
+          const {companyId,invitationId} = props ?? {};
+
+          return  cancelInvitation(companyId,invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof cancelInvitation>>>
+
+    export type CancelInvitationMutationError = ErrorType<unknown>
+
+    export const useCancelInvitation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelInvitation>>, TError,{companyId: number;invitationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelInvitation>>,
+        TError,
+        {companyId: number;invitationId: number},
+        TContext
+      > => {
+      return useMutation(getCancelInvitationMutationOptions(options));
     }
 
 export const getListJobsUrl = (params: ListJobsParams,) => {

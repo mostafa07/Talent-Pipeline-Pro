@@ -106,7 +106,43 @@ export interface Member {
 
 export interface MemberInput {
   email: string;
+  /** admin, recruiter, or interviewer */
   role: string;
+}
+
+export interface MemberRoleInput {
+  /** admin, recruiter, or interviewer */
+  role: string;
+}
+
+export interface Invitation {
+  id: number;
+  companyId: number;
+  email: string;
+  role: string;
+  createdAt: string;
+}
+
+export interface InviteResult {
+  /** member (existing user added) or invited (pending invitation stored) */
+  status: string;
+  id: number;
+  companyId: number;
+  /** @nullable */
+  userId?: string | null;
+  role: string;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  firstName?: string | null;
+  /** @nullable */
+  lastName?: string | null;
+  /** @nullable */
+  profileImageUrl?: string | null;
+}
+
+export interface SuccessResult {
+  success: boolean;
 }
 
 export interface Job {

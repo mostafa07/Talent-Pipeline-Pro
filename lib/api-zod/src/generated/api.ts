@@ -204,10 +204,32 @@ export const AddMemberParams = zod.object({
 
 export const AddMemberBody = zod.object({
   "email": zod.string(),
-  "role": zod.string()
+  "role": zod.string().describe('admin, recruiter, or interviewer')
 })
 
 export const AddMemberResponse = zod.object({
+  "status": zod.string().describe('member (existing user added) or invited (pending invitation stored)'),
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "userId": zod.string().nullish(),
+  "role": zod.string(),
+  "email": zod.string().nullish(),
+  "firstName": zod.string().nullish(),
+  "lastName": zod.string().nullish(),
+  "profileImageUrl": zod.string().nullish()
+})
+
+
+export const UpdateMemberParams = zod.object({
+  "companyId": zod.coerce.number(),
+  "memberId": zod.coerce.number()
+})
+
+export const UpdateMemberBody = zod.object({
+  "role": zod.string().describe('admin, recruiter, or interviewer')
+})
+
+export const UpdateMemberResponse = zod.object({
   "id": zod.number(),
   "companyId": zod.number(),
   "userId": zod.string(),
@@ -216,6 +238,40 @@ export const AddMemberResponse = zod.object({
   "firstName": zod.string().nullish(),
   "lastName": zod.string().nullish(),
   "profileImageUrl": zod.string().nullish()
+})
+
+
+export const RemoveMemberParams = zod.object({
+  "companyId": zod.coerce.number(),
+  "memberId": zod.coerce.number()
+})
+
+export const RemoveMemberResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+export const ListInvitationsParams = zod.object({
+  "companyId": zod.coerce.number()
+})
+
+export const ListInvitationsResponseItem = zod.object({
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "email": zod.string(),
+  "role": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListInvitationsResponse = zod.array(ListInvitationsResponseItem)
+
+
+export const CancelInvitationParams = zod.object({
+  "companyId": zod.coerce.number(),
+  "invitationId": zod.coerce.number()
+})
+
+export const CancelInvitationResponse = zod.object({
+  "success": zod.boolean()
 })
 
 

@@ -265,11 +265,76 @@ paths:
               $ref: "#/components/schemas/MemberInput"
       responses:
         "201":
-          description: Added
+          description: Added or invited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteResult"
+
+  /companies/{companyId}/members/{memberId}:
+    patch:
+      operationId: updateMember
+      tags: [members]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+        - $ref: "#/components/parameters/MemberId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberRoleInput"
+      responses:
+        "200":
+          description: Updated
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Member"
+    delete:
+      operationId: removeMember
+      tags: [members]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+        - $ref: "#/components/parameters/MemberId"
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResult"
+
+  /companies/{companyId}/invitations:
+    get:
+      operationId: listInvitations
+      tags: [members]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+      responses:
+        "200":
+          description: Pending invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invitation"
+
+  /companies/{companyId}/invitations/{invitationId}:
+    delete:
+      operationId: cancelInvitation
+      tags: [members]
+      parameters:
+        - $ref: "#/components/parameters/CompanyId"
+        - $ref: "#/components/parameters/InvitationId"
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResult"
 
   /jobs:
     get:
@@ -875,6 +940,18 @@ components:
       required: true
       schema:
         type: integer
+    MemberId:
+      name: memberId
+      in: path
+      required: true
+      schema:
+        type: integer
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema:
+        type: integer
   schemas:
     HealthStatus:
       type: object
@@ -1028,6 +1105,58 @@ components:
           type: string
         role:
           type: string
+          description: admin, recruiter, or interviewer
+    MemberRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          description: admin, recruiter, or interviewer
+    Invitation:
+      type: object
+      required: [id, companyId, email, role, createdAt]
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        email:
+          type: string
+        role:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    InviteResult:
+      type: object
+      required: [status, id, companyId, role]
+      properties:
+        status:
+          type: string
+          description: member (existing user added) or invited (pending invitation stored)
+        id:
+          type: integer
+        companyId:
+          type: integer
+        userId:
+          type: ["string", "null"]
+        role:
+          type: string
+        email:
+          type: ["string", "null"]
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        profileImageUrl:
+          type: ["string", "null"]
+    SuccessResult:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
 
     Job:
       type: object

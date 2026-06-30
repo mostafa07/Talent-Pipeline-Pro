@@ -270,6 +270,25 @@ export const emailsTable = pgTable("emails", {
     .defaultNow(),
 });
 
+export const candidateAccountsTable = pgTable("candidate_accounts", {
+  id: serial("id").primaryKey(),
+  email: varchar("email").notNull().unique(),
+  passwordHash: varchar("password_hash").notNull(),
+  firstName: varchar("first_name").notNull(),
+  lastName: varchar("last_name").notNull(),
+  phone: varchar("phone"),
+  currentTitle: varchar("current_title"),
+  currentCompany: varchar("current_company"),
+  location: varchar("location"),
+  linkedinUrl: varchar("linkedin_url"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const activityTable = pgTable("activity", {
   id: serial("id").primaryKey(),
   companyId: integer("company_id")
@@ -299,3 +318,4 @@ export type Interview = typeof interviewsTable.$inferSelect;
 export type Feedback = typeof feedbackTable.$inferSelect;
 export type EmailMessage = typeof emailsTable.$inferSelect;
 export type Activity = typeof activityTable.$inferSelect;
+export type CandidateAccount = typeof candidateAccountsTable.$inferSelect;

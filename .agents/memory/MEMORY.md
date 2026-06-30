@@ -2,3 +2,4 @@
 - [Stage position uniqueness](stage-position-uniqueness.md) — (job_id,position) unique index is the final guard; detect 23505 by walking the Drizzle error cause chain, not top-level err.code.
 - [pdf-parse v2 API](pdf-parse-v2-api.md) — v2 has no default export; use `new PDFParse({data}).getText()`. v1-style import breaks typecheck + runtime.
 - [Candidate email uniqueness](candidate-email-uniqueness.md) — per-company case-insensitive partial unique index on (company_id, lower(email)) is final guard; create+update routes translate 23505 to friendly 409.
+- [Candidate portal isolation](candidate-portal-isolation.md) — candidate auth is a separate realm (cookie candidate_sid, sess {candidateAccountId}) reusing sessionsTable; portal mounted at /portal* before recruiter gate.

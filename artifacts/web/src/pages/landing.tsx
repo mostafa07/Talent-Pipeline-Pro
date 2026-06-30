@@ -153,6 +153,9 @@ export default function Landing() {
             <a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a>
           </nav>
           <div className="flex items-center gap-2">
+            <a href={`${import.meta.env.BASE_URL}portal`}>
+              <Button variant="ghost">For candidates</Button>
+            </a>
             <Button variant="ghost" onClick={login}>Log in</Button>
             <Button onClick={login} className="gap-1.5">
               Get started

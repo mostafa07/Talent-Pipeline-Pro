@@ -7,6 +7,7 @@ import candidatesRouter from "./candidates";
 import applicationsRouter from "./applications";
 import dashboardRouter from "./dashboard";
 import storageRouter from "./storage";
+import candidatePortalRouter from "./candidate";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(candidatesRouter);
 router.use(applicationsRouter);
 router.use(dashboardRouter);
 router.use(storageRouter);
+router.use(candidatePortalRouter);
 
 export default router;

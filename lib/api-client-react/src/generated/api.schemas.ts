@@ -570,6 +570,132 @@ export interface ActivityItem {
   createdAt: string;
 }
 
+export interface CandidateAccount {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  currentTitle?: string | null;
+  /** @nullable */
+  currentCompany?: string | null;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  linkedinUrl?: string | null;
+  createdAt: string;
+}
+
+export interface CandidateAccountEnvelope {
+  account: CandidateAccount | null;
+}
+
+export interface CandidateSignupInput {
+  /** @minLength 3 */
+  email: string;
+  /** @minLength 8 */
+  password: string;
+  /** @minLength 1 */
+  firstName: string;
+  /** @minLength 1 */
+  lastName: string;
+}
+
+export interface CandidateLoginInput {
+  /** @minLength 1 */
+  email: string;
+  /** @minLength 1 */
+  password: string;
+}
+
+export interface CandidateProfileUpdate {
+  phone?: string;
+  currentTitle?: string;
+  currentCompany?: string;
+  location?: string;
+  linkedinUrl?: string;
+}
+
+export interface CandidateResumeInput {
+  /** @minLength 1 */
+  fileName: string;
+  fileUrl?: string;
+  content?: string;
+}
+
+export interface CandidateApplyInput {
+  jobId: number;
+}
+
+export interface CandidatePortalJob {
+  id: number;
+  companyId: number;
+  companyName: string;
+  title: string;
+  /** @nullable */
+  department?: string | null;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  employmentType?: string | null;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  requirements?: string | null;
+  status: string;
+  /** @nullable */
+  hasApplied?: boolean | null;
+  createdAt: string;
+}
+
+export interface CandidatePortalApplication {
+  id: number;
+  jobId: number;
+  status: string;
+  /** @nullable */
+  source?: string | null;
+  appliedAt: string;
+  /** @nullable */
+  jobTitle?: string | null;
+  /** @nullable */
+  companyId?: number | null;
+  /** @nullable */
+  companyName?: string | null;
+  /** @nullable */
+  stageName?: string | null;
+  /** @nullable */
+  isFinalStage?: boolean | null;
+}
+
+export interface CandidatePortalInterview {
+  id: number;
+  applicationId: number;
+  scheduledAt: string;
+  type: string;
+  status: string;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  interviewerName?: string | null;
+}
+
+export interface CandidatePortalApplicationDetail {
+  id: number;
+  jobId: number;
+  status: string;
+  /** @nullable */
+  source?: string | null;
+  appliedAt: string;
+  /** @nullable */
+  stageName?: string | null;
+  /** @nullable */
+  isFinalStage?: boolean | null;
+  job?: CandidatePortalJob | null;
+  interviews: CandidatePortalInterview[];
+}
+
 /**
  * Opaque session token — `Bearer <sid>`.
  */
@@ -614,4 +740,9 @@ export type ListCandidatesStatus = typeof ListCandidatesStatus[keyof typeof List
 export const ListCandidatesStatus = {
   hired: 'hired',
 } as const;
+
+export type ListCandidateJobsParams = {
+companyId?: number;
+search?: string;
+};
 

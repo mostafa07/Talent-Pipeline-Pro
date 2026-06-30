@@ -38,6 +38,10 @@ tags:
     description: Dashboard and activity
   - name: Storage
     description: Object storage upload and serving endpoints.
+  - name: candidate-auth
+    description: Candidate portal authentication
+  - name: candidate-portal
+    description: Candidate self-service portal
 paths:
   /healthz:
     get:
@@ -1065,6 +1069,247 @@ paths:
                 items:
                   $ref: "#/components/schemas/ActivityItem"
 
+  /candidate/auth/signup:
+    post:
+      operationId: candidateSignup
+      tags: [candidate-auth]
+      summary: Create a candidate portal account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateSignupInput"
+      responses:
+        "201":
+          description: Created and logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateAccount"
+        "409":
+          description: An account with this email already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /candidate/auth/login:
+    post:
+      operationId: candidateLogin
+      tags: [candidate-auth]
+      summary: Log in to the candidate portal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateLoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateAccount"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /candidate/auth/logout:
+    post:
+      operationId: candidateLogout
+      tags: [candidate-auth]
+      summary: Log out of the candidate portal
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResult"
+  /candidate/auth/me:
+    get:
+      operationId: getCandidateAccount
+      tags: [candidate-auth]
+      summary: Get the currently logged-in candidate account
+      parameters:
+        - $ref: "#/components/parameters/CandidateSessionCookie"
+      responses:
+        "200":
+          description: Candidate account resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateAccountEnvelope"
+
+  /candidate/profile:
+    get:
+      operationId: getCandidateProfile
+      tags: [candidate-portal]
+      summary: Get the candidate's own profile
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateAccount"
+    patch:
+      operationId: updateCandidateProfile
+      tags: [candidate-portal]
+      summary: Update the candidate's own profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateProfileUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateAccount"
+
+  /candidate/applications:
+    get:
+      operationId: listCandidateApplications
+      tags: [candidate-portal]
+      summary: List the candidate's own applications
+      responses:
+        "200":
+          description: Applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CandidatePortalApplication"
+    post:
+      operationId: applyToJob
+      tags: [candidate-portal]
+      summary: Apply to an open job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateApplyInput"
+      responses:
+        "201":
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePortalApplication"
+        "409":
+          description: Already applied to this job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /candidate/applications/{applicationId}:
+    get:
+      operationId: getCandidateApplication
+      tags: [candidate-portal]
+      summary: Get one of the candidate's own applications with interviews
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Application detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePortalApplicationDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /candidate/applications/{applicationId}/withdraw:
+    post:
+      operationId: withdrawCandidateApplication
+      tags: [candidate-portal]
+      summary: Withdraw one of the candidate's own applications
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidatePortalApplication"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /candidate/resumes:
+    get:
+      operationId: listCandidateResumes
+      tags: [candidate-portal]
+      summary: List the candidate's own resume versions
+      responses:
+        "200":
+          description: Resumes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Resume"
+    post:
+      operationId: uploadCandidateResume
+      tags: [candidate-portal]
+      summary: Upload a new resume version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateResumeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
+
+  /candidate/jobs:
+    get:
+      operationId: listCandidateJobs
+      tags: [candidate-portal]
+      summary: Browse open jobs across companies
+      parameters:
+        - name: companyId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Open jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CandidatePortalJob"
+
 components:
   parameters:
     AuthorizationSessionHeader:
@@ -1079,6 +1324,13 @@ components:
       in: cookie
       required: false
       description: Browser session cookie.
+      schema:
+        type: string
+    CandidateSessionCookie:
+      name: candidate_sid
+      in: cookie
+      required: false
+      description: Candidate portal session cookie.
       schema:
         type: string
     CompanyId:
@@ -1979,3 +2231,190 @@ components:
           type: ["string", "null"]
         createdAt:
           type: string
+
+    CandidateAccount:
+      type: object
+      required: [id, email, firstName, lastName, createdAt]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: ["string", "null"]
+        currentTitle:
+          type: ["string", "null"]
+        currentCompany:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        linkedinUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+    CandidateAccountEnvelope:
+      type: object
+      required: [account]
+      properties:
+        account:
+          oneOf:
+            - $ref: "#/components/schemas/CandidateAccount"
+          nullable: true
+    CandidateSignupInput:
+      type: object
+      required: [email, password, firstName, lastName]
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 3
+        password:
+          type: string
+          minLength: 8
+        firstName:
+          type: string
+          minLength: 1
+        lastName:
+          type: string
+          minLength: 1
+    CandidateLoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+    CandidateProfileUpdate:
+      type: object
+      properties:
+        phone:
+          type: string
+        currentTitle:
+          type: string
+        currentCompany:
+          type: string
+        location:
+          type: string
+        linkedinUrl:
+          type: string
+    CandidateResumeInput:
+      type: object
+      required: [fileName]
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+        fileUrl:
+          type: string
+        content:
+          type: string
+    CandidateApplyInput:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: integer
+    CandidatePortalJob:
+      type: object
+      required: [id, companyId, companyName, title, status, createdAt]
+      properties:
+        id:
+          type: integer
+        companyId:
+          type: integer
+        companyName:
+          type: string
+        title:
+          type: string
+        department:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        employmentType:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        requirements:
+          type: ["string", "null"]
+        status:
+          type: string
+        hasApplied:
+          type: ["boolean", "null"]
+        createdAt:
+          type: string
+    CandidatePortalApplication:
+      type: object
+      required: [id, jobId, status, appliedAt]
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        status:
+          type: string
+        source:
+          type: ["string", "null"]
+        appliedAt:
+          type: string
+        jobTitle:
+          type: ["string", "null"]
+        companyId:
+          type: ["integer", "null"]
+        companyName:
+          type: ["string", "null"]
+        stageName:
+          type: ["string", "null"]
+        isFinalStage:
+          type: ["boolean", "null"]
+    CandidatePortalInterview:
+      type: object
+      required: [id, applicationId, scheduledAt, type, status]
+      properties:
+        id:
+          type: integer
+        applicationId:
+          type: integer
+        scheduledAt:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        location:
+          type: ["string", "null"]
+        interviewerName:
+          type: ["string", "null"]
+    CandidatePortalApplicationDetail:
+      type: object
+      required: [id, jobId, status, appliedAt, interviews]
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        status:
+          type: string
+        source:
+          type: ["string", "null"]
+        appliedAt:
+          type: string
+        stageName:
+          type: ["string", "null"]
+        isFinalStage:
+          type: ["boolean", "null"]
+        job:
+          oneOf:
+            - $ref: "#/components/schemas/CandidatePortalJob"
+          nullable: true
+        interviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/CandidatePortalInterview"

@@ -1226,3 +1226,294 @@ export const GetActivityResponseItem = zod.object({
 export const GetActivityResponse = zod.array(GetActivityResponseItem)
 
 
+/**
+ * @summary Create a candidate portal account
+ */
+export const candidateSignupBodyEmailMin = 3;
+
+export const candidateSignupBodyPasswordMin = 8;
+
+
+
+
+
+export const CandidateSignupBody = zod.object({
+  "email": zod.string().email().min(candidateSignupBodyEmailMin),
+  "password": zod.string().min(candidateSignupBodyPasswordMin),
+  "firstName": zod.string().min(1),
+  "lastName": zod.string().min(1)
+})
+
+export const CandidateSignupResponse = zod.object({
+  "id": zod.number(),
+  "email": zod.string().email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Log in to the candidate portal
+ */
+
+
+
+
+export const CandidateLoginBody = zod.object({
+  "email": zod.string().min(1),
+  "password": zod.string().min(1)
+})
+
+export const CandidateLoginResponse = zod.object({
+  "id": zod.number(),
+  "email": zod.string().email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Log out of the candidate portal
+ */
+export const CandidateLogoutResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
+ * @summary Get the currently logged-in candidate account
+ */
+export const GetCandidateAccountResponse = zod.object({
+  "account": zod.object({
+  "id": zod.number(),
+  "email": zod.string().email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "createdAt": zod.string()
+}).nullable()
+})
+
+
+/**
+ * @summary Get the candidate's own profile
+ */
+export const GetCandidateProfileResponse = zod.object({
+  "id": zod.number(),
+  "email": zod.string().email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Update the candidate's own profile
+ */
+export const UpdateCandidateProfileBody = zod.object({
+  "phone": zod.string().optional(),
+  "currentTitle": zod.string().optional(),
+  "currentCompany": zod.string().optional(),
+  "location": zod.string().optional(),
+  "linkedinUrl": zod.string().optional()
+})
+
+export const UpdateCandidateProfileResponse = zod.object({
+  "id": zod.number(),
+  "email": zod.string().email(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary List the candidate's own applications
+ */
+export const ListCandidateApplicationsResponseItem = zod.object({
+  "id": zod.number(),
+  "jobId": zod.number(),
+  "status": zod.string(),
+  "source": zod.string().nullish(),
+  "appliedAt": zod.string(),
+  "jobTitle": zod.string().nullish(),
+  "companyId": zod.number().nullish(),
+  "companyName": zod.string().nullish(),
+  "stageName": zod.string().nullish(),
+  "isFinalStage": zod.boolean().nullish()
+})
+export const ListCandidateApplicationsResponse = zod.array(ListCandidateApplicationsResponseItem)
+
+
+/**
+ * @summary Apply to an open job
+ */
+export const ApplyToJobBody = zod.object({
+  "jobId": zod.number()
+})
+
+export const ApplyToJobResponse = zod.object({
+  "id": zod.number(),
+  "jobId": zod.number(),
+  "status": zod.string(),
+  "source": zod.string().nullish(),
+  "appliedAt": zod.string(),
+  "jobTitle": zod.string().nullish(),
+  "companyId": zod.number().nullish(),
+  "companyName": zod.string().nullish(),
+  "stageName": zod.string().nullish(),
+  "isFinalStage": zod.boolean().nullish()
+})
+
+
+/**
+ * @summary Get one of the candidate's own applications with interviews
+ */
+export const GetCandidateApplicationParams = zod.object({
+  "applicationId": zod.coerce.number()
+})
+
+export const GetCandidateApplicationResponse = zod.object({
+  "id": zod.number(),
+  "jobId": zod.number(),
+  "status": zod.string(),
+  "source": zod.string().nullish(),
+  "appliedAt": zod.string(),
+  "stageName": zod.string().nullish(),
+  "isFinalStage": zod.boolean().nullish(),
+  "job": zod.object({
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "companyName": zod.string(),
+  "title": zod.string(),
+  "department": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "employmentType": zod.string().nullish(),
+  "description": zod.string().nullish(),
+  "requirements": zod.string().nullish(),
+  "status": zod.string(),
+  "hasApplied": zod.boolean().nullish(),
+  "createdAt": zod.string()
+}).nullish(),
+  "interviews": zod.array(zod.object({
+  "id": zod.number(),
+  "applicationId": zod.number(),
+  "scheduledAt": zod.string(),
+  "type": zod.string(),
+  "status": zod.string(),
+  "location": zod.string().nullish(),
+  "interviewerName": zod.string().nullish()
+}))
+})
+
+
+/**
+ * @summary Withdraw one of the candidate's own applications
+ */
+export const WithdrawCandidateApplicationParams = zod.object({
+  "applicationId": zod.coerce.number()
+})
+
+export const WithdrawCandidateApplicationResponse = zod.object({
+  "id": zod.number(),
+  "jobId": zod.number(),
+  "status": zod.string(),
+  "source": zod.string().nullish(),
+  "appliedAt": zod.string(),
+  "jobTitle": zod.string().nullish(),
+  "companyId": zod.number().nullish(),
+  "companyName": zod.string().nullish(),
+  "stageName": zod.string().nullish(),
+  "isFinalStage": zod.boolean().nullish()
+})
+
+
+/**
+ * @summary List the candidate's own resume versions
+ */
+export const ListCandidateResumesResponseItem = zod.object({
+  "id": zod.number(),
+  "candidateId": zod.number(),
+  "fileName": zod.string(),
+  "fileUrl": zod.string().nullish(),
+  "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
+  "version": zod.number(),
+  "createdAt": zod.string()
+})
+export const ListCandidateResumesResponse = zod.array(ListCandidateResumesResponseItem)
+
+
+/**
+ * @summary Upload a new resume version
+ */
+
+
+
+export const UploadCandidateResumeBody = zod.object({
+  "fileName": zod.string().min(1),
+  "fileUrl": zod.string().optional(),
+  "content": zod.string().optional()
+})
+
+export const UploadCandidateResumeResponse = zod.object({
+  "id": zod.number(),
+  "candidateId": zod.number(),
+  "fileName": zod.string(),
+  "fileUrl": zod.string().nullish(),
+  "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
+  "version": zod.number(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Browse open jobs across companies
+ */
+export const ListCandidateJobsQueryParams = zod.object({
+  "companyId": zod.coerce.number().optional(),
+  "search": zod.coerce.string().optional()
+})
+
+export const ListCandidateJobsResponseItem = zod.object({
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "companyName": zod.string(),
+  "title": zod.string(),
+  "department": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "employmentType": zod.string().nullish(),
+  "description": zod.string().nullish(),
+  "requirements": zod.string().nullish(),
+  "status": zod.string(),
+  "hasApplied": zod.boolean().nullish(),
+  "createdAt": zod.string()
+})
+export const ListCandidateJobsResponse = zod.array(ListCandidateJobsResponseItem)
+
+

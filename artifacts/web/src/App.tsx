@@ -1,10 +1,11 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppProvider, useAppContext } from "@/lib/context";
 import { useAuth } from "@workspace/replit-auth-web";
 import { AppLayout } from "@/components/layout";
+import { CandidatePortal } from "@/components/candidate-portal";
 import NotFound from "@/pages/not-found";
 
 import Dashboard from "@/pages/dashboard";
@@ -21,9 +22,12 @@ import Landing from "@/pages/landing";
 const queryClient = new QueryClient();
 
 function Router() {
+  const [location] = useLocation();
   const { isAuthenticated, isLoading } = useAuth();
   const { companyId } = useAppContext();
-  
+
+  if (location.startsWith("/portal")) return <CandidatePortal />;
+
   if (isLoading) return null;
   if (!isAuthenticated) return <Landing />;
   

@@ -28,9 +28,19 @@ import type {
   AuthUserEnvelope,
   BeginBrowserLoginParams,
   Candidate,
+  CandidateAccount,
+  CandidateAccountEnvelope,
+  CandidateApplyInput,
   CandidateConflict,
   CandidateDetail,
   CandidateInput,
+  CandidateLoginInput,
+  CandidatePortalApplication,
+  CandidatePortalApplicationDetail,
+  CandidatePortalJob,
+  CandidateProfileUpdate,
+  CandidateResumeInput,
+  CandidateSignupInput,
   CandidateUpdate,
   Company,
   CompanyInput,
@@ -54,6 +64,7 @@ import type {
   JobGenerateInput,
   JobInput,
   JobUpdate,
+  ListCandidateJobsParams,
   ListCandidatesParams,
   ListJobsParams,
   LogoutSuccess,
@@ -4036,6 +4047,965 @@ export function useGetActivity<TData = Awaited<ReturnType<typeof getActivity>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetActivityQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCandidateSignupUrl = () => {
+
+
+
+
+  return `/api/candidate/auth/signup`
+}
+
+/**
+ * @summary Create a candidate portal account
+ */
+export const candidateSignup = async (candidateSignupInput: CandidateSignupInput, options?: RequestInit): Promise<CandidateAccount> => {
+
+  return customFetch<CandidateAccount>(getCandidateSignupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(candidateSignupInput)
+  }
+);}
+
+
+
+
+export const getCandidateSignupMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidateSignup>>, TError,{data: BodyType<CandidateSignupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof candidateSignup>>, TError,{data: BodyType<CandidateSignupInput>}, TContext> => {
+
+const mutationKey = ['candidateSignup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof candidateSignup>>, {data: BodyType<CandidateSignupInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  candidateSignup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CandidateSignupMutationResult = NonNullable<Awaited<ReturnType<typeof candidateSignup>>>
+    export type CandidateSignupMutationBody = BodyType<CandidateSignupInput>
+    export type CandidateSignupMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create a candidate portal account
+ */
+export const useCandidateSignup = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidateSignup>>, TError,{data: BodyType<CandidateSignupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof candidateSignup>>,
+        TError,
+        {data: BodyType<CandidateSignupInput>},
+        TContext
+      > => {
+      return useMutation(getCandidateSignupMutationOptions(options));
+    }
+
+export const getCandidateLoginUrl = () => {
+
+
+
+
+  return `/api/candidate/auth/login`
+}
+
+/**
+ * @summary Log in to the candidate portal
+ */
+export const candidateLogin = async (candidateLoginInput: CandidateLoginInput, options?: RequestInit): Promise<CandidateAccount> => {
+
+  return customFetch<CandidateAccount>(getCandidateLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(candidateLoginInput)
+  }
+);}
+
+
+
+
+export const getCandidateLoginMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidateLogin>>, TError,{data: BodyType<CandidateLoginInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof candidateLogin>>, TError,{data: BodyType<CandidateLoginInput>}, TContext> => {
+
+const mutationKey = ['candidateLogin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof candidateLogin>>, {data: BodyType<CandidateLoginInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  candidateLogin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CandidateLoginMutationResult = NonNullable<Awaited<ReturnType<typeof candidateLogin>>>
+    export type CandidateLoginMutationBody = BodyType<CandidateLoginInput>
+    export type CandidateLoginMutationError = ErrorType<Error>
+
+    /**
+ * @summary Log in to the candidate portal
+ */
+export const useCandidateLogin = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidateLogin>>, TError,{data: BodyType<CandidateLoginInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof candidateLogin>>,
+        TError,
+        {data: BodyType<CandidateLoginInput>},
+        TContext
+      > => {
+      return useMutation(getCandidateLoginMutationOptions(options));
+    }
+
+export const getCandidateLogoutUrl = () => {
+
+
+
+
+  return `/api/candidate/auth/logout`
+}
+
+/**
+ * @summary Log out of the candidate portal
+ */
+export const candidateLogout = async ( options?: RequestInit): Promise<SuccessResult> => {
+
+  return customFetch<SuccessResult>(getCandidateLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCandidateLogoutMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidateLogout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof candidateLogout>>, TError,void, TContext> => {
+
+const mutationKey = ['candidateLogout'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof candidateLogout>>, void> = () => {
+
+
+          return  candidateLogout(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CandidateLogoutMutationResult = NonNullable<Awaited<ReturnType<typeof candidateLogout>>>
+
+    export type CandidateLogoutMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Log out of the candidate portal
+ */
+export const useCandidateLogout = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof candidateLogout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof candidateLogout>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCandidateLogoutMutationOptions(options));
+    }
+
+export const getGetCandidateAccountUrl = () => {
+
+
+
+
+  return `/api/candidate/auth/me`
+}
+
+/**
+ * @summary Get the currently logged-in candidate account
+ */
+export const getCandidateAccount = async ( options?: RequestInit): Promise<CandidateAccountEnvelope> => {
+
+  return customFetch<CandidateAccountEnvelope>(getGetCandidateAccountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCandidateAccountQueryKey = () => {
+    return [
+    `/api/candidate/auth/me`
+    ] as const;
+    }
+
+
+export const getGetCandidateAccountQueryOptions = <TData = Awaited<ReturnType<typeof getCandidateAccount>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCandidateAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCandidateAccountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCandidateAccount>>> = ({ signal }) => getCandidateAccount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCandidateAccount>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCandidateAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getCandidateAccount>>>
+export type GetCandidateAccountQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the currently logged-in candidate account
+ */
+
+export function useGetCandidateAccount<TData = Awaited<ReturnType<typeof getCandidateAccount>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCandidateAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCandidateAccountQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCandidateProfileUrl = () => {
+
+
+
+
+  return `/api/candidate/profile`
+}
+
+/**
+ * @summary Get the candidate's own profile
+ */
+export const getCandidateProfile = async ( options?: RequestInit): Promise<CandidateAccount> => {
+
+  return customFetch<CandidateAccount>(getGetCandidateProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCandidateProfileQueryKey = () => {
+    return [
+    `/api/candidate/profile`
+    ] as const;
+    }
+
+
+export const getGetCandidateProfileQueryOptions = <TData = Awaited<ReturnType<typeof getCandidateProfile>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCandidateProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCandidateProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCandidateProfile>>> = ({ signal }) => getCandidateProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCandidateProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCandidateProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getCandidateProfile>>>
+export type GetCandidateProfileQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the candidate's own profile
+ */
+
+export function useGetCandidateProfile<TData = Awaited<ReturnType<typeof getCandidateProfile>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCandidateProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCandidateProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCandidateProfileUrl = () => {
+
+
+
+
+  return `/api/candidate/profile`
+}
+
+/**
+ * @summary Update the candidate's own profile
+ */
+export const updateCandidateProfile = async (candidateProfileUpdate: CandidateProfileUpdate, options?: RequestInit): Promise<CandidateAccount> => {
+
+  return customFetch<CandidateAccount>(getUpdateCandidateProfileUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(candidateProfileUpdate)
+  }
+);}
+
+
+
+
+export const getUpdateCandidateProfileMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCandidateProfile>>, TError,{data: BodyType<CandidateProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCandidateProfile>>, TError,{data: BodyType<CandidateProfileUpdate>}, TContext> => {
+
+const mutationKey = ['updateCandidateProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCandidateProfile>>, {data: BodyType<CandidateProfileUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCandidateProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCandidateProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateCandidateProfile>>>
+    export type UpdateCandidateProfileMutationBody = BodyType<CandidateProfileUpdate>
+    export type UpdateCandidateProfileMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update the candidate's own profile
+ */
+export const useUpdateCandidateProfile = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCandidateProfile>>, TError,{data: BodyType<CandidateProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCandidateProfile>>,
+        TError,
+        {data: BodyType<CandidateProfileUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCandidateProfileMutationOptions(options));
+    }
+
+export const getListCandidateApplicationsUrl = () => {
+
+
+
+
+  return `/api/candidate/applications`
+}
+
+/**
+ * @summary List the candidate's own applications
+ */
+export const listCandidateApplications = async ( options?: RequestInit): Promise<CandidatePortalApplication[]> => {
+
+  return customFetch<CandidatePortalApplication[]>(getListCandidateApplicationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCandidateApplicationsQueryKey = () => {
+    return [
+    `/api/candidate/applications`
+    ] as const;
+    }
+
+
+export const getListCandidateApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listCandidateApplications>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCandidateApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCandidateApplicationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCandidateApplications>>> = ({ signal }) => listCandidateApplications({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCandidateApplications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCandidateApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listCandidateApplications>>>
+export type ListCandidateApplicationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the candidate's own applications
+ */
+
+export function useListCandidateApplications<TData = Awaited<ReturnType<typeof listCandidateApplications>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCandidateApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCandidateApplicationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApplyToJobUrl = () => {
+
+
+
+
+  return `/api/candidate/applications`
+}
+
+/**
+ * @summary Apply to an open job
+ */
+export const applyToJob = async (candidateApplyInput: CandidateApplyInput, options?: RequestInit): Promise<CandidatePortalApplication> => {
+
+  return customFetch<CandidatePortalApplication>(getApplyToJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(candidateApplyInput)
+  }
+);}
+
+
+
+
+export const getApplyToJobMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyToJob>>, TError,{data: BodyType<CandidateApplyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applyToJob>>, TError,{data: BodyType<CandidateApplyInput>}, TContext> => {
+
+const mutationKey = ['applyToJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyToJob>>, {data: BodyType<CandidateApplyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  applyToJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyToJobMutationResult = NonNullable<Awaited<ReturnType<typeof applyToJob>>>
+    export type ApplyToJobMutationBody = BodyType<CandidateApplyInput>
+    export type ApplyToJobMutationError = ErrorType<Error>
+
+    /**
+ * @summary Apply to an open job
+ */
+export const useApplyToJob = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyToJob>>, TError,{data: BodyType<CandidateApplyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof applyToJob>>,
+        TError,
+        {data: BodyType<CandidateApplyInput>},
+        TContext
+      > => {
+      return useMutation(getApplyToJobMutationOptions(options));
+    }
+
+export const getGetCandidateApplicationUrl = (applicationId: number,) => {
+
+
+
+
+  return `/api/candidate/applications/${applicationId}`
+}
+
+/**
+ * @summary Get one of the candidate's own applications with interviews
+ */
+export const getCandidateApplication = async (applicationId: number, options?: RequestInit): Promise<CandidatePortalApplicationDetail> => {
+
+  return customFetch<CandidatePortalApplicationDetail>(getGetCandidateApplicationUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCandidateApplicationQueryKey = (applicationId: number,) => {
+    return [
+    `/api/candidate/applications/${applicationId}`
+    ] as const;
+    }
+
+
+export const getGetCandidateApplicationQueryOptions = <TData = Awaited<ReturnType<typeof getCandidateApplication>>, TError = ErrorType<Error>>(applicationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCandidateApplication>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCandidateApplicationQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCandidateApplication>>> = ({ signal }) => getCandidateApplication(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCandidateApplication>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCandidateApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getCandidateApplication>>>
+export type GetCandidateApplicationQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get one of the candidate's own applications with interviews
+ */
+
+export function useGetCandidateApplication<TData = Awaited<ReturnType<typeof getCandidateApplication>>, TError = ErrorType<Error>>(
+ applicationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCandidateApplication>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCandidateApplicationQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getWithdrawCandidateApplicationUrl = (applicationId: number,) => {
+
+
+
+
+  return `/api/candidate/applications/${applicationId}/withdraw`
+}
+
+/**
+ * @summary Withdraw one of the candidate's own applications
+ */
+export const withdrawCandidateApplication = async (applicationId: number, options?: RequestInit): Promise<CandidatePortalApplication> => {
+
+  return customFetch<CandidatePortalApplication>(getWithdrawCandidateApplicationUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getWithdrawCandidateApplicationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCandidateApplication>>, TError,{applicationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof withdrawCandidateApplication>>, TError,{applicationId: number}, TContext> => {
+
+const mutationKey = ['withdrawCandidateApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof withdrawCandidateApplication>>, {applicationId: number}> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  withdrawCandidateApplication(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WithdrawCandidateApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawCandidateApplication>>>
+
+    export type WithdrawCandidateApplicationMutationError = ErrorType<Error>
+
+    /**
+ * @summary Withdraw one of the candidate's own applications
+ */
+export const useWithdrawCandidateApplication = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCandidateApplication>>, TError,{applicationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof withdrawCandidateApplication>>,
+        TError,
+        {applicationId: number},
+        TContext
+      > => {
+      return useMutation(getWithdrawCandidateApplicationMutationOptions(options));
+    }
+
+export const getListCandidateResumesUrl = () => {
+
+
+
+
+  return `/api/candidate/resumes`
+}
+
+/**
+ * @summary List the candidate's own resume versions
+ */
+export const listCandidateResumes = async ( options?: RequestInit): Promise<Resume[]> => {
+
+  return customFetch<Resume[]>(getListCandidateResumesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCandidateResumesQueryKey = () => {
+    return [
+    `/api/candidate/resumes`
+    ] as const;
+    }
+
+
+export const getListCandidateResumesQueryOptions = <TData = Awaited<ReturnType<typeof listCandidateResumes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCandidateResumes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCandidateResumesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCandidateResumes>>> = ({ signal }) => listCandidateResumes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCandidateResumes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCandidateResumesQueryResult = NonNullable<Awaited<ReturnType<typeof listCandidateResumes>>>
+export type ListCandidateResumesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the candidate's own resume versions
+ */
+
+export function useListCandidateResumes<TData = Awaited<ReturnType<typeof listCandidateResumes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCandidateResumes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCandidateResumesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadCandidateResumeUrl = () => {
+
+
+
+
+  return `/api/candidate/resumes`
+}
+
+/**
+ * @summary Upload a new resume version
+ */
+export const uploadCandidateResume = async (candidateResumeInput: CandidateResumeInput, options?: RequestInit): Promise<Resume> => {
+
+  return customFetch<Resume>(getUploadCandidateResumeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(candidateResumeInput)
+  }
+);}
+
+
+
+
+export const getUploadCandidateResumeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCandidateResume>>, TError,{data: BodyType<CandidateResumeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadCandidateResume>>, TError,{data: BodyType<CandidateResumeInput>}, TContext> => {
+
+const mutationKey = ['uploadCandidateResume'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadCandidateResume>>, {data: BodyType<CandidateResumeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadCandidateResume(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadCandidateResumeMutationResult = NonNullable<Awaited<ReturnType<typeof uploadCandidateResume>>>
+    export type UploadCandidateResumeMutationBody = BodyType<CandidateResumeInput>
+    export type UploadCandidateResumeMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Upload a new resume version
+ */
+export const useUploadCandidateResume = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadCandidateResume>>, TError,{data: BodyType<CandidateResumeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof uploadCandidateResume>>,
+        TError,
+        {data: BodyType<CandidateResumeInput>},
+        TContext
+      > => {
+      return useMutation(getUploadCandidateResumeMutationOptions(options));
+    }
+
+export const getListCandidateJobsUrl = (params?: ListCandidateJobsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/candidate/jobs?${stringifiedParams}` : `/api/candidate/jobs`
+}
+
+/**
+ * @summary Browse open jobs across companies
+ */
+export const listCandidateJobs = async (params?: ListCandidateJobsParams, options?: RequestInit): Promise<CandidatePortalJob[]> => {
+
+  return customFetch<CandidatePortalJob[]>(getListCandidateJobsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCandidateJobsQueryKey = (params?: ListCandidateJobsParams,) => {
+    return [
+    `/api/candidate/jobs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCandidateJobsQueryOptions = <TData = Awaited<ReturnType<typeof listCandidateJobs>>, TError = ErrorType<unknown>>(params?: ListCandidateJobsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCandidateJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCandidateJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCandidateJobs>>> = ({ signal }) => listCandidateJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCandidateJobs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCandidateJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listCandidateJobs>>>
+export type ListCandidateJobsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Browse open jobs across companies
+ */
+
+export function useListCandidateJobs<TData = Awaited<ReturnType<typeof listCandidateJobs>>, TError = ErrorType<unknown>>(
+ params?: ListCandidateJobsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCandidateJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCandidateJobsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

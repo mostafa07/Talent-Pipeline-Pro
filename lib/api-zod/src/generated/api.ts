@@ -453,6 +453,53 @@ export const CreateStageResponse = zod.object({
 })
 
 
+/**
+ * @summary AI-ranked past applicants recommended for this job
+ */
+export const RecommendCandidatesParams = zod.object({
+  "jobId": zod.coerce.number()
+})
+
+export const RecommendCandidatesResponseItem = zod.object({
+  "candidate": zod.object({
+  "id": zod.number(),
+  "companyId": zod.number(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "email": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "currentTitle": zod.string().nullish(),
+  "currentCompany": zod.string().nullish(),
+  "location": zod.string().nullish(),
+  "linkedinUrl": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "archivedAt": zod.string().nullish(),
+  "createdAt": zod.string()
+}),
+  "score": zod.number().describe('0-100 fit score'),
+  "reason": zod.string()
+})
+export const RecommendCandidatesResponse = zod.array(RecommendCandidatesResponseItem)
+
+
+/**
+ * @summary AI-ranked leaderboard of applicants for this job
+ */
+export const JobLeaderboardParams = zod.object({
+  "jobId": zod.coerce.number()
+})
+
+export const JobLeaderboardResponseItem = zod.object({
+  "applicationId": zod.number(),
+  "candidateId": zod.number(),
+  "candidateName": zod.string(),
+  "score": zod.number(),
+  "rationale": zod.string(),
+  "screeningFlag": zod.string().nullish()
+})
+export const JobLeaderboardResponse = zod.array(JobLeaderboardResponseItem)
+
+
 export const UpdateStageParams = zod.object({
   "stageId": zod.coerce.number()
 })
@@ -570,6 +617,11 @@ export const GetCandidateResponse = zod.object({
   "fileUrl": zod.string().nullish(),
   "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
   "version": zod.number(),
+  "parsedSkills": zod.array(zod.string()).nullish(),
+  "parsedYearsExperience": zod.number().nullish(),
+  "parsedTitles": zod.array(zod.string()).nullish(),
+  "parsedEducation": zod.array(zod.string()).nullish(),
+  "parsedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })).optional(),
   "applications": zod.array(zod.object({
@@ -582,6 +634,14 @@ export const GetCandidateResponse = zod.object({
   "rating": zod.number().nullish(),
   "aiScore": zod.number().nullish(),
   "aiSummary": zod.string().nullish(),
+  "aiBreakdown": zod.object({
+  "skillsMatch": zod.number().describe('0-100 skills alignment score'),
+  "experienceMatch": zod.number().describe('0-100 experience alignment score'),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string()),
+  "recommendation": zod.string().describe('strong_hire, hire, maybe, no_hire')
+}).nullish(),
+  "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
   "candidate": zod.object({
   "id": zod.number(),
@@ -695,6 +755,11 @@ export const ListResumesResponseItem = zod.object({
   "fileUrl": zod.string().nullish(),
   "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
   "version": zod.number(),
+  "parsedSkills": zod.array(zod.string()).nullish(),
+  "parsedYearsExperience": zod.number().nullish(),
+  "parsedTitles": zod.array(zod.string()).nullish(),
+  "parsedEducation": zod.array(zod.string()).nullish(),
+  "parsedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })
 export const ListResumesResponse = zod.array(ListResumesResponseItem)
@@ -721,6 +786,11 @@ export const CreateResumeResponse = zod.object({
   "fileUrl": zod.string().nullish(),
   "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
   "version": zod.number(),
+  "parsedSkills": zod.array(zod.string()).nullish(),
+  "parsedYearsExperience": zod.number().nullish(),
+  "parsedTitles": zod.array(zod.string()).nullish(),
+  "parsedEducation": zod.array(zod.string()).nullish(),
+  "parsedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })
 
@@ -783,6 +853,30 @@ export const GetStorageObjectParams = zod.object({
 export const GetStorageObjectResponse = zod.unknown()
 
 
+/**
+ * @summary AI-parse a resume into structured fields
+ */
+export const ParseResumeParams = zod.object({
+  "candidateId": zod.coerce.number(),
+  "resumeId": zod.coerce.number()
+})
+
+export const ParseResumeResponse = zod.object({
+  "id": zod.number(),
+  "candidateId": zod.number(),
+  "fileName": zod.string(),
+  "fileUrl": zod.string().nullish(),
+  "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
+  "version": zod.number(),
+  "parsedSkills": zod.array(zod.string()).nullish(),
+  "parsedYearsExperience": zod.number().nullish(),
+  "parsedTitles": zod.array(zod.string()).nullish(),
+  "parsedEducation": zod.array(zod.string()).nullish(),
+  "parsedAt": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
 export const ListJobApplicationsParams = zod.object({
   "jobId": zod.coerce.number()
 })
@@ -797,6 +891,14 @@ export const ListJobApplicationsResponseItem = zod.object({
   "rating": zod.number().nullish(),
   "aiScore": zod.number().nullish(),
   "aiSummary": zod.string().nullish(),
+  "aiBreakdown": zod.object({
+  "skillsMatch": zod.number().describe('0-100 skills alignment score'),
+  "experienceMatch": zod.number().describe('0-100 experience alignment score'),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string()),
+  "recommendation": zod.string().describe('strong_hire, hire, maybe, no_hire')
+}).nullish(),
+  "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
   "candidate": zod.object({
   "id": zod.number(),
@@ -838,6 +940,14 @@ export const CreateApplicationResponse = zod.object({
   "rating": zod.number().nullish(),
   "aiScore": zod.number().nullish(),
   "aiSummary": zod.string().nullish(),
+  "aiBreakdown": zod.object({
+  "skillsMatch": zod.number().describe('0-100 skills alignment score'),
+  "experienceMatch": zod.number().describe('0-100 experience alignment score'),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string()),
+  "recommendation": zod.string().describe('strong_hire, hire, maybe, no_hire')
+}).nullish(),
+  "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
   "candidate": zod.object({
   "id": zod.number(),
@@ -872,6 +982,14 @@ export const GetApplicationResponse = zod.object({
   "rating": zod.number().nullish(),
   "aiScore": zod.number().nullish(),
   "aiSummary": zod.string().nullish(),
+  "aiBreakdown": zod.object({
+  "skillsMatch": zod.number().describe('0-100 skills alignment score'),
+  "experienceMatch": zod.number().describe('0-100 experience alignment score'),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string()),
+  "recommendation": zod.string().describe('strong_hire, hire, maybe, no_hire')
+}).nullish(),
+  "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
   "candidate": zod.object({
   "id": zod.number(),
@@ -937,6 +1055,14 @@ export const UpdateApplicationResponse = zod.object({
   "rating": zod.number().nullish(),
   "aiScore": zod.number().nullish(),
   "aiSummary": zod.string().nullish(),
+  "aiBreakdown": zod.object({
+  "skillsMatch": zod.number().describe('0-100 skills alignment score'),
+  "experienceMatch": zod.number().describe('0-100 experience alignment score'),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string()),
+  "recommendation": zod.string().describe('strong_hire, hire, maybe, no_hire')
+}).nullish(),
+  "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
   "candidate": zod.object({
   "id": zod.number(),
@@ -981,6 +1107,14 @@ export const AnalyzeApplicationResponse = zod.object({
   "rating": zod.number().nullish(),
   "aiScore": zod.number().nullish(),
   "aiSummary": zod.string().nullish(),
+  "aiBreakdown": zod.object({
+  "skillsMatch": zod.number().describe('0-100 skills alignment score'),
+  "experienceMatch": zod.number().describe('0-100 experience alignment score'),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string()),
+  "recommendation": zod.string().describe('strong_hire, hire, maybe, no_hire')
+}).nullish(),
+  "screeningFlag": zod.string().nullish().describe('recommended, review, unlikely'),
   "appliedAt": zod.string(),
   "candidate": zod.object({
   "id": zod.number(),
@@ -998,6 +1132,38 @@ export const AnalyzeApplicationResponse = zod.object({
   "createdAt": zod.string()
 }).nullish(),
   "jobTitle": zod.string().nullish()
+})
+
+
+/**
+ * @summary AI-draft an outreach or status-change email for an application
+ */
+export const DraftEmailParams = zod.object({
+  "applicationId": zod.coerce.number()
+})
+
+export const DraftEmailBody = zod.object({
+  "kind": zod.string().describe('outreach or status_change')
+})
+
+export const DraftEmailResponse = zod.object({
+  "subject": zod.string(),
+  "body": zod.string()
+})
+
+
+/**
+ * @summary AI summary of feedback and interview notes for an application
+ */
+export const SummarizeFeedbackParams = zod.object({
+  "applicationId": zod.coerce.number()
+})
+
+export const SummarizeFeedbackResponse = zod.object({
+  "summary": zod.string(),
+  "consensus": zod.string().describe('hire, no_hire, maybe, mixed'),
+  "themes": zod.array(zod.string()),
+  "disagreements": zod.array(zod.string())
 })
 
 
@@ -1579,6 +1745,11 @@ export const ListCandidateResumesResponseItem = zod.object({
   "fileUrl": zod.string().nullish(),
   "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
   "version": zod.number(),
+  "parsedSkills": zod.array(zod.string()).nullish(),
+  "parsedYearsExperience": zod.number().nullish(),
+  "parsedTitles": zod.array(zod.string()).nullish(),
+  "parsedEducation": zod.array(zod.string()).nullish(),
+  "parsedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })
 export const ListCandidateResumesResponse = zod.array(ListCandidateResumesResponseItem)
@@ -1603,6 +1774,11 @@ export const UploadCandidateResumeResponse = zod.object({
   "fileUrl": zod.string().nullish(),
   "content": zod.string().nullish().describe('Plain-text resume content used for AI analysis'),
   "version": zod.number(),
+  "parsedSkills": zod.array(zod.string()).nullish(),
+  "parsedYearsExperience": zod.number().nullish(),
+  "parsedTitles": zod.array(zod.string()).nullish(),
+  "parsedEducation": zod.array(zod.string()).nullish(),
+  "parsedAt": zod.string().nullish(),
   "createdAt": zod.string()
 })
 

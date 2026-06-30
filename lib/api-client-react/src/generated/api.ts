@@ -48,12 +48,15 @@ import type {
   CompanyInput,
   CompanyUpdate,
   Dashboard,
+  EmailDraft,
+  EmailDraftInput,
   EmailInput,
   EmailMessage,
   Error,
   ErrorEnvelope,
   Feedback,
   FeedbackInput,
+  FeedbackSummary,
   HandleBrowserLoginCallbackParams,
   HeadHuntingImportInput,
   HeadHuntingImportResponse,
@@ -70,6 +73,7 @@ import type {
   JobGenerateInput,
   JobInput,
   JobUpdate,
+  LeaderboardEntry,
   ListCandidateJobsParams,
   ListCandidatesParams,
   ListJobsParams,
@@ -82,6 +86,7 @@ import type {
   Note,
   NoteInput,
   PortalSession,
+  RecommendedCandidate,
   Resume,
   ResumeInput,
   Stage,
@@ -1897,6 +1902,146 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateStageMutationOptions(options));
     }
 
+export const getRecommendCandidatesUrl = (jobId: number,) => {
+
+
+
+
+  return `/api/jobs/${jobId}/recommended-candidates`
+}
+
+/**
+ * @summary AI-ranked past applicants recommended for this job
+ */
+export const recommendCandidates = async (jobId: number, options?: RequestInit): Promise<RecommendedCandidate[]> => {
+
+  return customFetch<RecommendedCandidate[]>(getRecommendCandidatesUrl(jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRecommendCandidatesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recommendCandidates>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recommendCandidates>>, TError,{jobId: number}, TContext> => {
+
+const mutationKey = ['recommendCandidates'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recommendCandidates>>, {jobId: number}> = (props) => {
+          const {jobId} = props ?? {};
+
+          return  recommendCandidates(jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecommendCandidatesMutationResult = NonNullable<Awaited<ReturnType<typeof recommendCandidates>>>
+
+    export type RecommendCandidatesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI-ranked past applicants recommended for this job
+ */
+export const useRecommendCandidates = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recommendCandidates>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recommendCandidates>>,
+        TError,
+        {jobId: number},
+        TContext
+      > => {
+      return useMutation(getRecommendCandidatesMutationOptions(options));
+    }
+
+export const getJobLeaderboardUrl = (jobId: number,) => {
+
+
+
+
+  return `/api/jobs/${jobId}/leaderboard`
+}
+
+/**
+ * @summary AI-ranked leaderboard of applicants for this job
+ */
+export const jobLeaderboard = async (jobId: number, options?: RequestInit): Promise<LeaderboardEntry[]> => {
+
+  return customFetch<LeaderboardEntry[]>(getJobLeaderboardUrl(jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getJobLeaderboardMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof jobLeaderboard>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof jobLeaderboard>>, TError,{jobId: number}, TContext> => {
+
+const mutationKey = ['jobLeaderboard'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof jobLeaderboard>>, {jobId: number}> = (props) => {
+          const {jobId} = props ?? {};
+
+          return  jobLeaderboard(jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JobLeaderboardMutationResult = NonNullable<Awaited<ReturnType<typeof jobLeaderboard>>>
+
+    export type JobLeaderboardMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI-ranked leaderboard of applicants for this job
+ */
+export const useJobLeaderboard = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof jobLeaderboard>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof jobLeaderboard>>,
+        TError,
+        {jobId: number},
+        TContext
+      > => {
+      return useMutation(getJobLeaderboardMutationOptions(options));
+    }
+
 export const getUpdateStageUrl = (stageId: number,) => {
 
 
@@ -2880,6 +3025,78 @@ export function useGetStorageObject<TData = Awaited<ReturnType<typeof getStorage
 
 
 
+export const getParseResumeUrl = (candidateId: number,
+    resumeId: number,) => {
+
+
+
+
+  return `/api/candidates/${candidateId}/resumes/${resumeId}/parse`
+}
+
+/**
+ * @summary AI-parse a resume into structured fields
+ */
+export const parseResume = async (candidateId: number,
+    resumeId: number, options?: RequestInit): Promise<Resume> => {
+
+  return customFetch<Resume>(getParseResumeUrl(candidateId,resumeId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getParseResumeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseResume>>, TError,{candidateId: number;resumeId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseResume>>, TError,{candidateId: number;resumeId: number}, TContext> => {
+
+const mutationKey = ['parseResume'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseResume>>, {candidateId: number;resumeId: number}> = (props) => {
+          const {candidateId,resumeId} = props ?? {};
+
+          return  parseResume(candidateId,resumeId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseResumeMutationResult = NonNullable<Awaited<ReturnType<typeof parseResume>>>
+
+    export type ParseResumeMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI-parse a resume into structured fields
+ */
+export const useParseResume = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseResume>>, TError,{candidateId: number;resumeId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof parseResume>>,
+        TError,
+        {candidateId: number;resumeId: number},
+        TContext
+      > => {
+      return useMutation(getParseResumeMutationOptions(options));
+    }
+
 export const getListJobApplicationsUrl = (jobId: number,) => {
 
 
@@ -3295,6 +3512,147 @@ export const useAnalyzeApplication = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAnalyzeApplicationMutationOptions(options));
+    }
+
+export const getDraftEmailUrl = (applicationId: number,) => {
+
+
+
+
+  return `/api/applications/${applicationId}/draft-email`
+}
+
+/**
+ * @summary AI-draft an outreach or status-change email for an application
+ */
+export const draftEmail = async (applicationId: number,
+    emailDraftInput: EmailDraftInput, options?: RequestInit): Promise<EmailDraft> => {
+
+  return customFetch<EmailDraft>(getDraftEmailUrl(applicationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(emailDraftInput)
+  }
+);}
+
+
+
+
+export const getDraftEmailMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftEmail>>, TError,{applicationId: number;data: BodyType<EmailDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftEmail>>, TError,{applicationId: number;data: BodyType<EmailDraftInput>}, TContext> => {
+
+const mutationKey = ['draftEmail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftEmail>>, {applicationId: number;data: BodyType<EmailDraftInput>}> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  draftEmail(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftEmailMutationResult = NonNullable<Awaited<ReturnType<typeof draftEmail>>>
+    export type DraftEmailMutationBody = BodyType<EmailDraftInput>
+    export type DraftEmailMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI-draft an outreach or status-change email for an application
+ */
+export const useDraftEmail = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftEmail>>, TError,{applicationId: number;data: BodyType<EmailDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof draftEmail>>,
+        TError,
+        {applicationId: number;data: BodyType<EmailDraftInput>},
+        TContext
+      > => {
+      return useMutation(getDraftEmailMutationOptions(options));
+    }
+
+export const getSummarizeFeedbackUrl = (applicationId: number,) => {
+
+
+
+
+  return `/api/applications/${applicationId}/feedback-summary`
+}
+
+/**
+ * @summary AI summary of feedback and interview notes for an application
+ */
+export const summarizeFeedback = async (applicationId: number, options?: RequestInit): Promise<FeedbackSummary> => {
+
+  return customFetch<FeedbackSummary>(getSummarizeFeedbackUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSummarizeFeedbackMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof summarizeFeedback>>, TError,{applicationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof summarizeFeedback>>, TError,{applicationId: number}, TContext> => {
+
+const mutationKey = ['summarizeFeedback'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof summarizeFeedback>>, {applicationId: number}> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  summarizeFeedback(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SummarizeFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof summarizeFeedback>>>
+
+    export type SummarizeFeedbackMutationError = ErrorType<unknown>
+
+    /**
+ * @summary AI summary of feedback and interview notes for an application
+ */
+export const useSummarizeFeedback = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof summarizeFeedback>>, TError,{applicationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof summarizeFeedback>>,
+        TError,
+        {applicationId: number},
+        TContext
+      > => {
+      return useMutation(getSummarizeFeedbackMutationOptions(options));
     }
 
 export const getListNotesUrl = (applicationId: number,) => {

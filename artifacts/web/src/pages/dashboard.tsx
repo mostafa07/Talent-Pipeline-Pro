@@ -20,6 +20,37 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageTransition, MotionItem } from "@/lib/motion";
 import { format } from "date-fns";
 
+function StatCard({
+  title,
+  value,
+  icon: Icon,
+  href,
+}: {
+  title: string;
+  value: number;
+  icon: React.ComponentType<{ className?: string }>;
+  href: string;
+}) {
+  return (
+    <Link href={href} className="block group">
+      <Card className="transition-all hover:border-primary/50 hover:shadow-md cursor-pointer">
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">
+            {title}
+          </CardTitle>
+          <Icon className="h-4 w-4 text-muted-foreground" />
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-end justify-between">
+            <div className="text-3xl font-bold">{value}</div>
+            <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
+
 export default function Dashboard() {
   const { companyId } = useAppContext();
 

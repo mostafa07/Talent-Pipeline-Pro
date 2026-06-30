@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   serial,
@@ -70,6 +71,27 @@ export const emailStatusEnum = pgEnum("email_status", [
   "failed",
   "queued",
 ]);
+
+export const screeningFlagEnum = pgEnum("screening_flag", [
+  "recommended",
+  "review",
+  "unlikely",
+]);
+
+export type AiBreakdown = {
+  skillsMatch: number;
+  experienceMatch: number;
+  strengths: string[];
+  gaps: string[];
+  recommendation: string;
+};
+
+export type ParsedResume = {
+  skills: string[];
+  yearsExperience: number | null;
+  titles: string[];
+  education: string[];
+};
 
 export const companiesTable = pgTable("companies", {
   id: serial("id").primaryKey(),
@@ -193,6 +215,11 @@ export const resumesTable = pgTable("resumes", {
   fileUrl: varchar("file_url"),
   content: text("content"),
   version: integer("version").notNull().default(1),
+  parsedSkills: jsonb("parsed_skills").$type<string[]>(),
+  parsedYearsExperience: integer("parsed_years_experience"),
+  parsedTitles: jsonb("parsed_titles").$type<string[]>(),
+  parsedEducation: jsonb("parsed_education").$type<string[]>(),
+  parsedAt: timestamp("parsed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -214,6 +241,8 @@ export const applicationsTable = pgTable("applications", {
   rating: integer("rating"),
   aiScore: integer("ai_score"),
   aiSummary: text("ai_summary"),
+  aiBreakdown: jsonb("ai_breakdown").$type<AiBreakdown>(),
+  screeningFlag: screeningFlagEnum("screening_flag"),
   appliedAt: timestamp("applied_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

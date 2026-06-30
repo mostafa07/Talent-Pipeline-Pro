@@ -9,6 +9,7 @@ import {
   useDeleteCandidate,
   useRestoreCandidate,
   usePermanentlyDeleteCandidate,
+  useParseResume,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,11 +22,22 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { Trash2, RotateCcw, Archive } from "lucide-react";
+import { Trash2, RotateCcw, Archive, FileText } from "lucide-react";
 import { useUpload } from "@workspace/object-storage-web";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download, UploadCloud } from "lucide-react";
+import {
+  MapPin,
+  Mail,
+  Phone,
+  Linkedin,
+  Calendar,
+  Download,
+  UploadCloud,
+  Sparkles,
+  GraduationCap,
+  Briefcase,
+} from "lucide-react";
 import { PageTransition } from "@/lib/motion";
 import { format } from "date-fns";
 import {
@@ -61,6 +73,7 @@ export default function CandidateDetail() {
   const restoreCandidate = useRestoreCandidate();
   const permanentlyDeleteCandidate = usePermanentlyDeleteCandidate();
   const [, navigate] = useLocation();
+  const parseResume = useParseResume();
 
   const [editOpen, setEditOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -208,6 +221,22 @@ export default function CandidateDetail() {
             title: "Failed to restore candidate.",
             variant: "destructive",
           }),
+      },
+    );
+  };
+
+  const handleParse = (resumeId: number) => {
+    parseResume.mutate(
+      { candidateId: id, resumeId },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getGetCandidateQueryKey(id),
+          });
+          toast({ title: "Resume parsed." });
+        },
+        onError: () =>
+          toast({ title: "Failed to parse resume.", variant: "destructive" }),
       },
     );
   };
@@ -478,44 +507,119 @@ export default function CandidateDetail() {
             <CardContent>
               {candidate.resumes?.length ? (
                 <div className="space-y-3">
-                  {candidate.resumes.map((resume) => (
-                    <div
-                      key={resume.id}
-                      className="flex items-center justify-between p-3 border rounded-lg bg-muted/20"
-                    >
-                      <div className="flex items-center gap-3 overflow-hidden">
-                        <div className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div
-                            className="text-sm font-medium truncate"
-                            title={resume.fileName}
-                          >
-                            {resume.fileName}
+                  {candidate.resumes.map((resume) => {
+                    const hasParsed =
+                      (resume.parsedSkills && resume.parsedSkills.length > 0) ||
+                      (resume.parsedTitles && resume.parsedTitles.length > 0) ||
+                      (resume.parsedEducation && resume.parsedEducation.length > 0) ||
+                      resume.parsedYearsExperience != null;
+                    const isParsing =
+                      parseResume.isPending &&
+                      parseResume.variables?.resumeId === resume.id;
+                    return (
+                      <div
+                        key={resume.id}
+                        className="p-3 border rounded-lg bg-muted/20 space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3 overflow-hidden">
+                            <div className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+                              <FileText className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div
+                                className="text-sm font-medium truncate"
+                                title={resume.fileName}
+                              >
+                                {resume.fileName}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                v{resume.version} •{" "}
+                                {format(new Date(resume.createdAt), "MMM d")}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-xs text-muted-foreground">
-                            v{resume.version} •{" "}
-                            {format(new Date(resume.createdAt), "MMM d")}
-                          </div>
+                          {resume.fileUrl && (
+                            <a
+                              href={
+                                resume.fileUrl.startsWith("/objects/")
+                                  ? `/api/storage${resume.fileUrl}`
+                                  : resume.fileUrl
+                              }
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-2 text-muted-foreground hover:text-foreground"
+                            >
+                              <Download className="w-4 h-4" />
+                            </a>
+                          )}
                         </div>
-                      </div>
-                      {resume.fileUrl && (
-                        <a
-                          href={
-                            resume.fileUrl.startsWith("/objects/")
-                              ? `/api/storage${resume.fileUrl}`
-                              : resume.fileUrl
-                          }
-                          target="_blank"
-                          rel="noreferrer"
-                          className="p-2 text-muted-foreground hover:text-foreground"
+
+                        {hasParsed && (
+                          <div className="space-y-2 border-t pt-2">
+                            {resume.parsedYearsExperience != null && (
+                              <div className="flex items-center gap-1.5 text-xs">
+                                <Briefcase className="w-3.5 h-3.5 text-muted-foreground" />
+                                <span className="font-medium">
+                                  {resume.parsedYearsExperience} yrs experience
+                                </span>
+                              </div>
+                            )}
+                            {resume.parsedTitles && resume.parsedTitles.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {resume.parsedTitles.map((t, i) => (
+                                  <span
+                                    key={i}
+                                    className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200"
+                                  >
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {resume.parsedSkills && resume.parsedSkills.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {resume.parsedSkills.map((s, i) => (
+                                  <span
+                                    key={i}
+                                    className="text-xs px-2 py-0.5 rounded-full bg-muted text-foreground border"
+                                  >
+                                    {s}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {resume.parsedEducation && resume.parsedEducation.length > 0 && (
+                              <div className="space-y-0.5">
+                                {resume.parsedEducation.map((e, i) => (
+                                  <div
+                                    key={i}
+                                    className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                                  >
+                                    <GraduationCap className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                                    <span>{e}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() => handleParse(resume.id)}
+                          disabled={parseResume.isPending}
+                          className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline disabled:opacity-50"
                         >
-                          <Download className="w-4 h-4" />
-                        </a>
-                      )}
-                    </div>
-                  ))}
+                          <Sparkles className="w-3.5 h-3.5" />
+                          {isParsing
+                            ? "Parsing..."
+                            : hasParsed
+                              ? "Re-parse with AI"
+                              : "Parse with AI"}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-center py-6 text-muted-foreground text-sm">
@@ -809,28 +913,5 @@ export default function CandidateDetail() {
         </DialogContent>
       </Dialog>
     </PageTransition>
-  );
-}
-
-function FileText(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-      <polyline points="14 2 14 8 20 8" />
-      <line x1="16" x2="8" y1="13" y2="13" />
-      <line x1="16" x2="8" y1="17" y2="17" />
-      <line x1="10" x2="8" y1="9" y2="9" />
-    </svg>
   );
 }

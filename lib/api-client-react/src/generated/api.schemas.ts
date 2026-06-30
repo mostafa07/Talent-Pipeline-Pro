@@ -372,7 +372,28 @@ export interface Resume {
      */
   content?: string | null;
   version: number;
+  /** @nullable */
+  parsedSkills?: string[] | null;
+  /** @nullable */
+  parsedYearsExperience?: number | null;
+  /** @nullable */
+  parsedTitles?: string[] | null;
+  /** @nullable */
+  parsedEducation?: string[] | null;
+  /** @nullable */
+  parsedAt?: string | null;
   createdAt: string;
+}
+
+export interface AiBreakdown {
+  /** 0-100 skills alignment score */
+  skillsMatch: number;
+  /** 0-100 experience alignment score */
+  experienceMatch: number;
+  strengths: string[];
+  gaps: string[];
+  /** strong_hire, hire, maybe, no_hire */
+  recommendation: string;
 }
 
 export interface Application {
@@ -390,6 +411,12 @@ export interface Application {
   aiScore?: number | null;
   /** @nullable */
   aiSummary?: string | null;
+  aiBreakdown?: AiBreakdown | null;
+  /**
+     * recommended, review, unlikely
+     * @nullable
+     */
+  screeningFlag?: string | null;
   appliedAt: string;
   candidate?: Candidate | null;
   /** @nullable */
@@ -502,6 +529,12 @@ export interface ApplicationDetail {
   aiScore?: number | null;
   /** @nullable */
   aiSummary?: string | null;
+  aiBreakdown?: AiBreakdown | null;
+  /**
+     * recommended, review, unlikely
+     * @nullable
+     */
+  screeningFlag?: string | null;
   appliedAt: string;
   candidate?: Candidate | null;
   job?: Job | null;
@@ -779,6 +812,41 @@ export interface CandidatePortalApplicationDetail {
   isFinalStage?: boolean | null;
   job?: CandidatePortalJob | null;
   interviews: CandidatePortalInterview[];
+}
+
+export interface RecommendedCandidate {
+  candidate: Candidate;
+  /** 0-100 fit score */
+  score: number;
+  reason: string;
+}
+
+export interface LeaderboardEntry {
+  applicationId: number;
+  candidateId: number;
+  candidateName: string;
+  score: number;
+  rationale: string;
+  /** @nullable */
+  screeningFlag?: string | null;
+}
+
+export interface EmailDraftInput {
+  /** outreach or status_change */
+  kind: string;
+}
+
+export interface EmailDraft {
+  subject: string;
+  body: string;
+}
+
+export interface FeedbackSummary {
+  summary: string;
+  /** hire, no_hire, maybe, mixed */
+  consensus: string;
+  themes: string[];
+  disagreements: string[];
 }
 
 /**

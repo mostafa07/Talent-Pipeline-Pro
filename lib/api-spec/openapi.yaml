@@ -486,6 +486,41 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Stage"
+
+  /jobs/{jobId}/recommended-candidates:
+    post:
+      operationId: recommendCandidates
+      tags: [jobs]
+      summary: AI-ranked past applicants recommended for this job
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Recommended candidates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecommendedCandidate"
+
+  /jobs/{jobId}/leaderboard:
+    post:
+      operationId: jobLeaderboard
+      tags: [jobs]
+      summary: AI-ranked leaderboard of applicants for this job
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Ranked leaderboard
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaderboardEntry"
+
   /stages/{stageId}:
     patch:
       operationId: updateStage
@@ -787,6 +822,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /candidates/{candidateId}/resumes/{resumeId}/parse:
+    post:
+      operationId: parseResume
+      tags: [resumes]
+      summary: AI-parse a resume into structured fields
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+        - $ref: "#/components/parameters/ResumeId"
+      responses:
+        "200":
+          description: Parsed resume
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resume"
 
   /jobs/{jobId}/applications:
     get:
@@ -881,6 +931,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Application"
+
+  /applications/{applicationId}/draft-email:
+    post:
+      operationId: draftEmail
+      tags: [applications]
+      summary: AI-draft an outreach or status-change email for an application
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailDraftInput"
+      responses:
+        "200":
+          description: Drafted email (not yet sent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailDraft"
+
+  /applications/{applicationId}/feedback-summary:
+    post:
+      operationId: summarizeFeedback
+      tags: [applications]
+      summary: AI summary of feedback and interview notes for an application
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: Feedback summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackSummary"
 
   /applications/{applicationId}/notes:
     get:
@@ -1513,6 +1599,12 @@ components:
       required: true
       schema:
         type: integer
+    ResumeId:
+      name: resumeId
+      in: path
+      required: true
+      schema:
+        type: integer
   schemas:
     HealthStatus:
       type: object
@@ -2126,6 +2218,22 @@ components:
           description: Plain-text resume content used for AI analysis
         version:
           type: integer
+        parsedSkills:
+          type: ["array", "null"]
+          items:
+            type: string
+        parsedYearsExperience:
+          type: ["integer", "null"]
+        parsedTitles:
+          type: ["array", "null"]
+          items:
+            type: string
+        parsedEducation:
+          type: ["array", "null"]
+          items:
+            type: string
+        parsedAt:
+          type: ["string", "null"]
         createdAt:
           type: string
     ResumeInput:
@@ -2202,6 +2310,13 @@ components:
           type: ["integer", "null"]
         aiSummary:
           type: ["string", "null"]
+        aiBreakdown:
+          oneOf:
+            - $ref: "#/components/schemas/AiBreakdown"
+          nullable: true
+        screeningFlag:
+          type: ["string", "null"]
+          description: recommended, review, unlikely
         appliedAt:
           type: string
         candidate:
@@ -2232,6 +2347,13 @@ components:
           type: ["integer", "null"]
         aiSummary:
           type: ["string", "null"]
+        aiBreakdown:
+          oneOf:
+            - $ref: "#/components/schemas/AiBreakdown"
+          nullable: true
+        screeningFlag:
+          type: ["string", "null"]
+          description: recommended, review, unlikely
         appliedAt:
           type: string
         candidate:
@@ -2662,3 +2784,88 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CandidatePortalInterview"
+    AiBreakdown:
+      type: object
+      required: [skillsMatch, experienceMatch, strengths, gaps, recommendation]
+      properties:
+        skillsMatch:
+          type: integer
+          description: 0-100 skills alignment score
+        experienceMatch:
+          type: integer
+          description: 0-100 experience alignment score
+        strengths:
+          type: array
+          items:
+            type: string
+        gaps:
+          type: array
+          items:
+            type: string
+        recommendation:
+          type: string
+          description: strong_hire, hire, maybe, no_hire
+
+    RecommendedCandidate:
+      type: object
+      required: [candidate, score, reason]
+      properties:
+        candidate:
+          $ref: "#/components/schemas/Candidate"
+        score:
+          type: integer
+          description: 0-100 fit score
+        reason:
+          type: string
+
+    LeaderboardEntry:
+      type: object
+      required: [applicationId, candidateId, candidateName, score, rationale]
+      properties:
+        applicationId:
+          type: integer
+        candidateId:
+          type: integer
+        candidateName:
+          type: string
+        score:
+          type: integer
+        rationale:
+          type: string
+        screeningFlag:
+          type: ["string", "null"]
+
+    EmailDraftInput:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          description: outreach or status_change
+
+    EmailDraft:
+      type: object
+      required: [subject, body]
+      properties:
+        subject:
+          type: string
+        body:
+          type: string
+
+    FeedbackSummary:
+      type: object
+      required: [summary, consensus, themes, disagreements]
+      properties:
+        summary:
+          type: string
+        consensus:
+          type: string
+          description: hire, no_hire, maybe, mixed
+        themes:
+          type: array
+          items:
+            type: string
+        disagreements:
+          type: array
+          items:
+            type: string

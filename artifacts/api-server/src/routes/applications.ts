@@ -15,6 +15,8 @@ import {
 } from "@workspace/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { jsonCompletion, clampScore, asStringArray, AiError } from "../lib/ai";
+import type { AiBreakdown } from "@workspace/db";
 import {
   ListJobApplicationsParams,
   ListJobApplicationsResponse,
@@ -51,6 +53,11 @@ import {
   SendEmailParams,
   SendEmailBody,
   SendEmailResponse,
+  DraftEmailParams,
+  DraftEmailBody,
+  DraftEmailResponse,
+  SummarizeFeedbackParams,
+  SummarizeFeedbackResponse,
 } from "@workspace/api-zod";
 import {
   companyIdForApplication,
@@ -96,6 +103,8 @@ function serializeApplication(
     rating: app.rating,
     aiScore: app.aiScore,
     aiSummary: app.aiSummary,
+    aiBreakdown: app.aiBreakdown ?? null,
+    screeningFlag: app.screeningFlag ?? null,
     appliedAt: iso(app.appliedAt),
     candidate: candidate ? serializeCandidate(candidate) : null,
     jobTitle,
@@ -257,6 +266,8 @@ router.get("/applications/:applicationId", async (req, res) => {
       rating: row.app.rating,
       aiScore: row.app.aiScore,
       aiSummary: row.app.aiSummary,
+      aiBreakdown: row.app.aiBreakdown ?? null,
+      screeningFlag: row.app.screeningFlag ?? null,
       appliedAt: iso(row.app.appliedAt),
       candidate: serializeCandidate(row.candidate),
       job: {
@@ -431,35 +442,58 @@ router.post("/applications/:applicationId/analyze", async (req, res) => {
     .filter(Boolean)
     .join("\n");
 
-  let aiScore = row.app.aiScore ?? 0;
-  let aiSummary = row.app.aiSummary ?? "";
+  let aiScore: number;
+  let aiSummary: string;
+  let aiBreakdown: AiBreakdown;
+  let screeningFlag: "recommended" | "review" | "unlikely";
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are an expert technical recruiter. Evaluate how well a candidate matches a job. Respond ONLY with a compact JSON object of the form {\"score\": <integer 0-100>, \"summary\": \"<2-4 sentence assessment covering strengths, gaps, and a recommendation>\"}. Do not include markdown fences.",
-        },
-        {
-          role: "user",
-          content: `JOB:\n${jobProfile}\n\nCANDIDATE:\n${candidateProfile}`,
-        },
-      ],
-    });
+    const parsed = await jsonCompletion<{
+      score?: number;
+      summary?: string;
+      skillsMatch?: number;
+      experienceMatch?: number;
+      strengths?: unknown;
+      gaps?: unknown;
+      recommendation?: string;
+      screeningFlag?: string;
+    }>(
+      'You are an expert technical recruiter. Evaluate how well a candidate matches a job. Respond ONLY with a compact JSON object (no markdown fences) of the form {"score": <integer 0-100 overall fit>, "summary": "<2-4 sentence assessment>", "skillsMatch": <integer 0-100>, "experienceMatch": <integer 0-100>, "strengths": ["<short strength>", ...], "gaps": ["<short gap>", ...], "recommendation": "<one of: strong_hire, hire, maybe, no_hire>", "screeningFlag": "<one of: recommended, review, unlikely>"}. Always provide non-empty summary, strengths, gaps, and recommendation.',
+      `JOB:\n${jobProfile}\n\nCANDIDATE:\n${candidateProfile}`,
+    );
 
-    const raw = completion.choices[0]?.message?.content?.trim() ?? "";
-    const cleaned = raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-    const parsed = JSON.parse(cleaned) as { score?: number; summary?: string };
-    if (typeof parsed.score === "number") {
-      aiScore = Math.max(0, Math.min(100, Math.round(parsed.score)));
+    const summary = typeof parsed.summary === "string" ? parsed.summary.trim() : "";
+    const strengths = asStringArray(parsed.strengths);
+    const gaps = asStringArray(parsed.gaps);
+    const recommendation =
+      typeof parsed.recommendation === "string" && parsed.recommendation.trim()
+        ? parsed.recommendation.trim()
+        : "";
+
+    if (!summary || strengths.length === 0 || !recommendation) {
+      throw new AiError("AI analysis was incomplete");
     }
-    if (typeof parsed.summary === "string") {
-      aiSummary = parsed.summary;
-    }
+
+    aiScore = clampScore(parsed.score, 0);
+    aiSummary = summary;
+    aiBreakdown = {
+      skillsMatch: clampScore(parsed.skillsMatch, aiScore),
+      experienceMatch: clampScore(parsed.experienceMatch, aiScore),
+      strengths,
+      gaps,
+      recommendation,
+    };
+    const flag = typeof parsed.screeningFlag === "string"
+      ? parsed.screeningFlag.trim()
+      : "";
+    screeningFlag =
+      flag === "recommended" || flag === "review" || flag === "unlikely"
+        ? flag
+        : aiScore >= 70
+          ? "recommended"
+          : aiScore >= 45
+            ? "review"
+            : "unlikely";
   } catch (err) {
     req.log.error({ err }, "AI analysis failed");
     res.status(502).json({ error: "AI analysis is temporarily unavailable" });
@@ -468,7 +502,7 @@ router.post("/applications/:applicationId/analyze", async (req, res) => {
 
   const [app] = await db
     .update(applicationsTable)
-    .set({ aiScore, aiSummary })
+    .set({ aiScore, aiSummary, aiBreakdown, screeningFlag })
     .where(eq(applicationsTable.id, applicationId))
     .returning();
 
@@ -484,6 +518,160 @@ router.post("/applications/:applicationId/analyze", async (req, res) => {
       serializeApplication(app, row.candidate, row.job.title),
     ),
   );
+});
+
+router.post("/applications/:applicationId/draft-email", async (req, res) => {
+  const { applicationId } = DraftEmailParams.parse(req.params);
+  const ctx = await companyIdForApplication(applicationId);
+  const member = await requireMember(req, res, ctx?.companyId);
+  if (!member) return;
+  const body = DraftEmailBody.parse(req.body);
+  const kind = body.kind === "status_change" ? "status_change" : "outreach";
+
+  const row = await loadApplicationView(applicationId);
+  if (!row) {
+    res.status(404).json({ error: "Application not found" });
+    return;
+  }
+
+  const context = [
+    `Candidate: ${row.candidate.firstName} ${row.candidate.lastName}`,
+    row.candidate.currentTitle ? `Current title: ${row.candidate.currentTitle}` : "",
+    `Job: ${row.job.title}`,
+    row.job.department ? `Department: ${row.job.department}` : "",
+    `Current stage: ${row.stage.name}`,
+    row.app.aiSummary ? `AI assessment: ${row.app.aiSummary}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const intent =
+    kind === "status_change"
+      ? `Write a warm, professional email notifying the candidate that their application has moved to the "${row.stage.name}" stage, with a clear sense of next steps.`
+      : "Write a warm, professional outreach email inviting the candidate to engage with this opportunity and continue the conversation.";
+
+  let draft: { subject: string; body: string };
+  try {
+    const parsed = await jsonCompletion<{ subject?: string; body?: string }>(
+      `You are a recruiting coordinator writing candidate emails. ${intent} Respond ONLY with a compact JSON object (no markdown fences) of the form {"subject": "<subject line>", "body": "<email body, plain text with line breaks, signed 'The Hiring Team'>"}. Do not invent specific dates, salaries, or commitments.`,
+      context,
+    );
+    const subject = typeof parsed.subject === "string" ? parsed.subject.trim() : "";
+    const emailBody = typeof parsed.body === "string" ? parsed.body.trim() : "";
+    if (!subject || !emailBody) {
+      throw new AiError("AI returned an incomplete email draft");
+    }
+    draft = { subject, body: emailBody };
+  } catch (err) {
+    req.log.error({ err }, "AI email draft failed");
+    res.status(502).json({ error: "AI drafting is temporarily unavailable" });
+    return;
+  }
+
+  res.json(DraftEmailResponse.parse(draft));
+});
+
+router.post("/applications/:applicationId/feedback-summary", async (req, res) => {
+  const { applicationId } = SummarizeFeedbackParams.parse(req.params);
+  const ctx = await companyIdForApplication(applicationId);
+  const member = await requireMember(req, res, ctx?.companyId);
+  if (!member) return;
+
+  const row = await loadApplicationView(applicationId);
+  if (!row) {
+    res.status(404).json({ error: "Application not found" });
+    return;
+  }
+
+  const feedbackRows = await db
+    .select({
+      fb: feedbackTable,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+    })
+    .from(feedbackTable)
+    .leftJoin(usersTable, eq(feedbackTable.authorId, usersTable.id))
+    .where(eq(feedbackTable.applicationId, applicationId));
+
+  const interviewRows = await db
+    .select()
+    .from(interviewsTable)
+    .where(eq(interviewsTable.applicationId, applicationId));
+
+  if (feedbackRows.length === 0 && interviewRows.length === 0) {
+    res.status(400).json({
+      error: "No feedback or interview notes to summarize yet",
+    });
+    return;
+  }
+
+  const feedbackText = feedbackRows
+    .map((r) => {
+      const author =
+        [r.firstName, r.lastName].filter(Boolean).join(" ") || "Reviewer";
+      return `- ${author} (rating ${r.fb.rating ?? "n/a"}/5, recommendation: ${r.fb.recommendation}): ${r.fb.comment ?? "(no comment)"}`;
+    })
+    .join("\n");
+
+  const interviewText = interviewRows
+    .map((i) => {
+      const who = i.interviewerName ? ` by ${i.interviewerName}` : "";
+      return `- ${i.type} interview${who} (${i.status}): ${i.notes ?? "(no notes)"}`;
+    })
+    .join("\n");
+
+  const context = [
+    `Candidate: ${row.candidate.firstName} ${row.candidate.lastName} for ${row.job.title}`,
+    feedbackText ? `FEEDBACK:\n${feedbackText}` : "",
+    interviewText ? `INTERVIEW NOTES:\n${interviewText}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  let summary: {
+    summary: string;
+    consensus: string;
+    themes: string[];
+    disagreements: string[];
+  };
+  try {
+    const parsed = await jsonCompletion<{
+      summary?: string;
+      consensus?: string;
+      themes?: unknown;
+      disagreements?: unknown;
+    }>(
+      'You are a hiring manager synthesizing interviewer feedback. Respond ONLY with a compact JSON object (no markdown fences) of the form {"summary": "<2-4 sentence synthesis>", "consensus": "<one of: hire, no_hire, maybe, mixed>", "themes": ["<recurring theme>", ...], "disagreements": ["<point of disagreement>", ...]}. Use an empty array for disagreements only if reviewers genuinely agree. Always provide a non-empty summary and consensus.',
+      context,
+    );
+    const text = typeof parsed.summary === "string" ? parsed.summary.trim() : "";
+    const consensus =
+      typeof parsed.consensus === "string" && parsed.consensus.trim()
+        ? parsed.consensus.trim()
+        : "";
+    if (!text || !consensus) {
+      throw new AiError("AI returned an incomplete summary");
+    }
+    summary = {
+      summary: text,
+      consensus,
+      themes: asStringArray(parsed.themes),
+      disagreements: asStringArray(parsed.disagreements),
+    };
+  } catch (err) {
+    req.log.error({ err }, "AI feedback summary failed");
+    res.status(502).json({ error: "AI summarization is temporarily unavailable" });
+    return;
+  }
+
+  await db.insert(activityTable).values({
+    companyId: row.job.companyId,
+    type: "ai_analysis",
+    message: `AI feedback summary generated for ${row.candidate.firstName} ${row.candidate.lastName}`,
+    actorId: member.userId,
+  });
+
+  res.json(SummarizeFeedbackResponse.parse(summary));
 });
 
 router.get("/applications/:applicationId/notes", async (req, res) => {

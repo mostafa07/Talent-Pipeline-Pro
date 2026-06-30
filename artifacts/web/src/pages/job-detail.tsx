@@ -17,11 +17,17 @@ import {
   getListCandidatesQueryKey,
   useGetCompany,
   getGetCompanyQueryKey,
+  useRecommendCandidates,
+  useJobLeaderboard,
   type Stage,
+} from "@workspace/api-client-react";
+import type {
+  RecommendedCandidate,
+  LeaderboardEntry,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { KanbanBoard, type GroupByField } from "@/components/kanban-board";
-import { MapPin, Briefcase, Plus, Sparkles } from "lucide-react";
+import { MapPin, Briefcase, Plus, Sparkles, Trophy, UserPlus } from "lucide-react";
 import {
   HeadHuntingDialog,
   HeadHuntingUpsell,
@@ -95,11 +101,17 @@ export default function JobDetail() {
   const updateStage = useUpdateStage();
   const createStage = useCreateStage();
   const deleteStage = useDeleteStage();
+  const recommendCandidates = useRecommendCandidates();
+  const jobLeaderboard = useJobLeaderboard();
 
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [headHuntingOpen, setHeadHuntingOpen] = useState(false);
   const [upsellOpen, setUpsellOpen] = useState(false);
+  const [recsOpen, setRecsOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [recommendations, setRecommendations] = useState<RecommendedCandidate[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState("");
   const [source, setSource] = useState("portal");
   const [groupBy, setGroupBy] = useState<GroupByField>(() => {
@@ -291,6 +303,55 @@ export default function JobDetail() {
     );
   };
 
+  const handleRecommend = () => {
+    setRecsOpen(true);
+    recommendCandidates.mutate(
+      { jobId },
+      {
+        onSuccess: (data) => setRecommendations(data),
+        onError: () =>
+          toast({
+            title: "Failed to load recommendations.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const handleLeaderboard = () => {
+    setLeaderboardOpen(true);
+    jobLeaderboard.mutate(
+      { jobId },
+      {
+        onSuccess: (data) => setLeaderboard(data),
+        onError: () =>
+          toast({
+            title: "Failed to load leaderboard.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
+  const handleAddRecommended = (candidateId: number) => {
+    createApplication.mutate(
+      { data: { jobId, candidateId, source: "other" } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListJobApplicationsQueryKey(jobId),
+          });
+          setRecommendations((prev) =>
+            prev.filter((r) => r.candidate.id !== candidateId),
+          );
+          toast({ title: "Candidate added to pipeline." });
+        },
+        onError: () =>
+          toast({ title: "Failed to add candidate.", variant: "destructive" }),
+      },
+    );
+  };
+
   const openEdit = () => {
     if (!job) return;
     setEditForm({
@@ -377,6 +438,18 @@ export default function JobDetail() {
         </div>
         <div className="flex flex-col items-end gap-3">
           <div className="flex gap-2">
+            <button
+              onClick={handleLeaderboard}
+              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-2"
+            >
+              <Trophy className="w-4 h-4" /> Leaderboard
+            </button>
+            <button
+              onClick={handleRecommend}
+              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-2"
+            >
+              <Sparkles className="w-4 h-4" /> Recommended
+            </button>
             <button
               onClick={openEdit}
               className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
@@ -656,6 +729,129 @@ export default function JobDetail() {
         onOpenChange={setHeadHuntingOpen}
       />
       <HeadHuntingUpsell open={upsellOpen} onOpenChange={setUpsellOpen} />
+
+      <Dialog open={leaderboardOpen} onOpenChange={setLeaderboardOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-primary" /> AI Applicant Leaderboard
+            </DialogTitle>
+          </DialogHeader>
+          {jobLeaderboard.isPending ? (
+            <div className="py-12 text-center text-muted-foreground">
+              Ranking applicants...
+            </div>
+          ) : leaderboard.length ? (
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+              {leaderboard.map((entry, idx) => (
+                <a
+                  key={entry.applicationId}
+                  href={`/applications/${entry.applicationId}`}
+                  className="flex items-start gap-3 p-3 border rounded-lg hover:border-primary/50 transition-colors"
+                >
+                  <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold flex-shrink-0">
+                    {idx + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">{entry.candidateName}</span>
+                      {entry.screeningFlag && (
+                        <ScreeningTag flag={entry.screeningFlag} />
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      {entry.rationale}
+                    </p>
+                  </div>
+                  <div className="text-sm font-bold text-primary flex-shrink-0">
+                    {entry.score}
+                  </div>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div className="py-12 text-center text-muted-foreground">
+              No applicants to rank yet.
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={recsOpen} onOpenChange={setRecsOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-primary" /> Recommended Past Applicants
+            </DialogTitle>
+          </DialogHeader>
+          {recommendCandidates.isPending ? (
+            <div className="py-12 text-center text-muted-foreground">
+              Finding strong matches...
+            </div>
+          ) : recommendations.length ? (
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+              {recommendations.map((rec) => (
+                <div
+                  key={rec.candidate.id}
+                  className="flex items-start gap-3 p-3 border rounded-lg"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`/candidates/${rec.candidate.id}`}
+                        className="font-semibold hover:text-primary"
+                      >
+                        {rec.candidate.firstName} {rec.candidate.lastName}
+                      </a>
+                      {rec.candidate.currentTitle && (
+                        <span className="text-xs text-muted-foreground">
+                          {rec.candidate.currentTitle}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      {rec.reason}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                    <div className="text-sm font-bold text-primary">
+                      {rec.score}
+                    </div>
+                    <button
+                      onClick={() => handleAddRecommended(rec.candidate.id)}
+                      disabled={createApplication.isPending}
+                      className="flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" /> Add
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-12 text-center text-muted-foreground">
+              No past applicants to recommend.
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageTransition>
+  );
+}
+
+function ScreeningTag({ flag }: { flag: string }) {
+  const map: Record<string, string> = {
+    recommended: "bg-green-100 text-green-700 border-green-200",
+    review: "bg-amber-100 text-amber-800 border-amber-200",
+    unlikely: "bg-red-100 text-red-700 border-red-200",
+  };
+  return (
+    <span
+      className={`px-1.5 py-0.5 rounded text-[10px] font-medium border capitalize ${
+        map[flag] ?? "bg-gray-100 text-gray-700 border-gray-200"
+      }`}
+    >
+      {flag}
+    </span>
   );
 }

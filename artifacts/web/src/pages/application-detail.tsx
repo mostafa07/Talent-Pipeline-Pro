@@ -13,6 +13,8 @@ import {
   useCreateFeedback,
   useAnalyzeApplication,
   useUpdateApplication,
+  useDraftEmail,
+  useSummarizeFeedback,
   useSendEmail,
   getListNotesQueryKey,
   getListInterviewsQueryKey,
@@ -24,7 +26,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format, formatDistanceToNow } from "date-fns";
-import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send, Sparkles, Mail } from "lucide-react";
+import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send, Sparkles, Mail, FileText, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -132,6 +134,8 @@ export default function ApplicationDetail() {
   const createFeedback = useCreateFeedback();
   const analyzeApplication = useAnalyzeApplication();
   const updateApplication = useUpdateApplication();
+  const draftEmail = useDraftEmail();
+  const summarizeFeedback = useSummarizeFeedback();
   const sendEmail = useSendEmail();
   const { toast } = useToast();
 
@@ -141,6 +145,13 @@ export default function ApplicationDetail() {
   const [statusConfirm, setStatusConfirm] = useState<StatusAction | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailForm, setEmailForm] = useState({ subject: "", body: "" });
+  const [emailDraft, setEmailDraft] = useState<{ subject: string; body: string } | null>(null);
+  const [feedbackSummary, setFeedbackSummary] = useState<{
+    summary: string;
+    consensus: string;
+    themes: string[];
+    disagreements: string[];
+  } | null>(null);
 
   const [interviewForm, setInterviewForm] = useState({
     scheduledAt: "",
@@ -349,6 +360,53 @@ export default function ApplicationDetail() {
     );
   };
 
+  const handleDraftEmail = (kind: "outreach" | "status_change") => {
+    draftEmail.mutate(
+      { applicationId: id, data: { kind } },
+      {
+        onSuccess: (data) => {
+          setEmailDraft({ subject: data.subject, body: data.body });
+          toast({ title: "Draft ready. Review before sending." });
+        },
+        onError: () =>
+          toast({ title: "AI drafting failed.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleSendDraft = () => {
+    if (!emailDraft) return;
+    sendEmail.mutate(
+      { applicationId: id, data: { subject: emailDraft.subject, body: emailDraft.body } },
+      {
+        onSuccess: () => {
+          setEmailDraft(null);
+          queryClient.invalidateQueries({ queryKey: getListEmailsQueryKey(id) });
+          toast({ title: "Email sent." });
+        },
+        onError: () =>
+          toast({ title: "Failed to send email.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleSummarizeFeedback = () => {
+    summarizeFeedback.mutate(
+      { applicationId: id },
+      {
+        onSuccess: (data) => {
+          setFeedbackSummary(data);
+          toast({ title: "Feedback summarized." });
+        },
+        onError: () =>
+          toast({
+            title: "Could not summarize feedback.",
+            variant: "destructive",
+          }),
+      },
+    );
+  };
+
   if (isAppLoading) return <div className="p-8 animate-pulse"><div className="h-32 bg-muted rounded-lg"></div></div>;
   if (!application) return <div className="p-8">Application not found</div>;
 
@@ -391,6 +449,12 @@ export default function ApplicationDetail() {
               {application.status}
             </span>
           </div>
+          {application.screeningFlag && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">AI Screening:</span>
+              <ScreeningBadge flag={application.screeningFlag} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -415,6 +479,48 @@ export default function ApplicationDetail() {
                 {application.aiSummary ||
                   "No analysis yet. Run AI analysis to score this candidate against the job requirements."}
               </p>
+
+              {application.aiBreakdown && (
+                <div className="space-y-4 rounded-lg border border-primary/20 bg-background/60 p-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <ScoreBar label="Skills Match" value={application.aiBreakdown.skillsMatch} />
+                    <ScoreBar label="Experience Match" value={application.aiBreakdown.experienceMatch} />
+                  </div>
+                  {application.aiBreakdown.strengths.length > 0 && (
+                    <div>
+                      <div className="text-xs font-semibold text-green-700 mb-1.5">Strengths</div>
+                      <ul className="space-y-1">
+                        {application.aiBreakdown.strengths.map((s, i) => (
+                          <li key={i} className="flex items-start gap-2 text-sm">
+                            <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+                            <span>{s}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {application.aiBreakdown.gaps.length > 0 && (
+                    <div>
+                      <div className="text-xs font-semibold text-amber-700 mb-1.5">Gaps</div>
+                      <ul className="space-y-1">
+                        {application.aiBreakdown.gaps.map((g, i) => (
+                          <li key={i} className="flex items-start gap-2 text-sm">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+                            <span>{g}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-xs text-muted-foreground">Recommendation:</span>
+                    <span className="text-sm font-semibold capitalize">
+                      {application.aiBreakdown.recommendation.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <button
                 onClick={handleAnalyze}
                 disabled={analyzeApplication.isPending}
@@ -482,6 +588,65 @@ export default function ApplicationDetail() {
             </TabsContent>
 
             <TabsContent value="feedback" className="pt-6 space-y-6">
+              {(feedbacks.length > 0 || interviews.length > 0) && (
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center gap-2 text-primary">
+                      <Bot className="w-4 h-4" /> Feedback Summary
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {feedbackSummary ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">Consensus:</span>
+                          <span className="text-sm font-semibold capitalize">
+                            {feedbackSummary.consensus.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                        <p className="text-sm leading-relaxed">{feedbackSummary.summary}</p>
+                        {feedbackSummary.themes.length > 0 && (
+                          <div>
+                            <div className="text-xs font-semibold mb-1">Common themes</div>
+                            <ul className="list-disc list-inside text-sm space-y-0.5">
+                              {feedbackSummary.themes.map((t, i) => (
+                                <li key={i}>{t}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {feedbackSummary.disagreements.length > 0 && (
+                          <div>
+                            <div className="text-xs font-semibold text-amber-700 mb-1">Disagreements</div>
+                            <ul className="list-disc list-inside text-sm space-y-0.5">
+                              {feedbackSummary.disagreements.map((d, i) => (
+                                <li key={i}>{d}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Synthesize all feedback and interview notes into consensus, themes, and disagreements.
+                      </p>
+                    )}
+                    <button
+                      onClick={handleSummarizeFeedback}
+                      disabled={summarizeFeedback.isPending}
+                      className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 hover:opacity-90"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      {summarizeFeedback.isPending
+                        ? "Summarizing..."
+                        : feedbackSummary
+                          ? "Refresh Summary"
+                          : "Summarize with AI"}
+                    </button>
+                  </CardContent>
+                </Card>
+              )}
+
               <form
                 onSubmit={handleSubmitFeedback}
                 className="space-y-4 p-4 rounded-lg border bg-muted/20"
@@ -845,6 +1010,74 @@ export default function ApplicationDetail() {
               </button>
             </CardContent>
           </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Mail className="w-4 h-4" /> AI Email Draft
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => handleDraftEmail("outreach")}
+                  disabled={draftEmail.isPending}
+                  className="flex items-center justify-center gap-1.5 bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Outreach
+                </button>
+                <button
+                  onClick={() => handleDraftEmail("status_change")}
+                  disabled={draftEmail.isPending}
+                  className="flex items-center justify-center gap-1.5 bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Status Update
+                </button>
+              </div>
+              {draftEmail.isPending && (
+                <p className="text-xs text-muted-foreground">Drafting email...</p>
+              )}
+              {emailDraft && (
+                <div className="space-y-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="draft-subject" className="text-xs">Subject</Label>
+                    <Input
+                      id="draft-subject"
+                      value={emailDraft.subject}
+                      onChange={(e) =>
+                        setEmailDraft({ ...emailDraft, subject: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="draft-body" className="text-xs">Body</Label>
+                    <textarea
+                      id="draft-body"
+                      value={emailDraft.body}
+                      onChange={(e) =>
+                        setEmailDraft({ ...emailDraft, body: e.target.value })
+                      }
+                      className="w-full min-h-[160px] p-3 rounded-lg border bg-background outline-none text-sm resize-none"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleSendDraft}
+                      disabled={sendEmail.isPending || !emailDraft.subject.trim() || !emailDraft.body.trim()}
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-primary text-primary-foreground rounded-md py-2 text-sm font-medium hover:opacity-90 disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" /> {sendEmail.isPending ? "Sending..." : "Send"}
+                    </button>
+                    <button
+                      onClick={() => setEmailDraft(null)}
+                      className="px-3 bg-background border rounded-md py-2 text-sm font-medium hover:bg-muted"
+                    >
+                      Discard
+                    </button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
 
@@ -1094,5 +1327,54 @@ export default function ApplicationDetail() {
         </AlertDialogContent>
       </AlertDialog>
     </PageTransition>
+  );
+}
+
+function ScreeningBadge({ flag }: { flag: string }) {
+  const config: Record<string, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
+    recommended: {
+      label: "Recommended",
+      className: "bg-green-100 text-green-700 border-green-200",
+      Icon: CheckCircle2,
+    },
+    review: {
+      label: "Review",
+      className: "bg-amber-100 text-amber-800 border-amber-200",
+      Icon: AlertTriangle,
+    },
+    unlikely: {
+      label: "Unlikely",
+      className: "bg-red-100 text-red-700 border-red-200",
+      Icon: XCircle,
+    },
+  };
+  const c = config[flag] ?? {
+    label: flag,
+    className: "bg-gray-100 text-gray-700 border-gray-200",
+    Icon: FileText,
+  };
+  const { Icon } = c;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border ${c.className}`}>
+      <Icon className="w-3.5 h-3.5" />
+      {c.label}
+    </span>
+  );
+}
+
+function ScoreBar({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="text-xs font-semibold">{value}/100</span>
+      </div>
+      <div className="h-2 rounded-full bg-muted overflow-hidden">
+        <div
+          className="h-full bg-primary rounded-full"
+          style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+        />
+      </div>
+    </div>
   );
 }

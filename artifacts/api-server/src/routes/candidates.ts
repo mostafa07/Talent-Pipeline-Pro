@@ -26,15 +26,20 @@ import {
   CreateResumeParams,
   CreateResumeBody,
   CreateResumeResponse,
+  ParseResumeParams,
+  ParseResumeResponse,
 } from "@workspace/api-zod";
 import {
   companyIdForCandidate,
   findCandidateByEmail,
   iso,
+  isoNullable,
   requireMember,
 } from "../lib/ats";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { extractResumeText } from "../lib/resumeText";
+import { jsonCompletion, asStringArray, AiError } from "../lib/ai";
+import type { ParsedResume } from "@workspace/db";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -84,7 +89,35 @@ function serializeResume(r: typeof resumesTable.$inferSelect) {
     fileUrl: r.fileUrl,
     content: r.content,
     version: r.version,
+    parsedSkills: r.parsedSkills ?? null,
+    parsedYearsExperience: r.parsedYearsExperience ?? null,
+    parsedTitles: r.parsedTitles ?? null,
+    parsedEducation: r.parsedEducation ?? null,
+    parsedAt: isoNullable(r.parsedAt),
     createdAt: iso(r.createdAt),
+  };
+}
+
+async function parseResumeContent(content: string): Promise<ParsedResume> {
+  const parsed = await jsonCompletion<{
+    skills?: unknown;
+    yearsExperience?: unknown;
+    titles?: unknown;
+    education?: unknown;
+  }>(
+    'You are a resume parser. Extract structured fields from the resume text. Respond ONLY with a compact JSON object (no markdown fences) of the form {"skills": ["<skill>", ...], "yearsExperience": <number or null>, "titles": ["<job title>", ...], "education": ["<degree, institution>", ...]}. Use empty arrays when a field is absent and null for unknown years of experience.',
+    content,
+  );
+  const years =
+    typeof parsed.yearsExperience === "number" &&
+    !Number.isNaN(parsed.yearsExperience)
+      ? Math.max(0, Math.round(parsed.yearsExperience))
+      : null;
+  return {
+    skills: asStringArray(parsed.skills),
+    yearsExperience: years,
+    titles: asStringArray(parsed.titles),
+    education: asStringArray(parsed.education),
   };
 }
 
@@ -401,6 +434,16 @@ router.post("/candidates/:candidateId/resumes", async (req, res) => {
     .from(resumesTable)
     .where(eq(resumesTable.candidateId, candidateId));
 
+  let parsed: ParsedResume | null = null;
+  if (body.content && body.content.trim().length > 0) {
+    try {
+      parsed = await parseResumeContent(body.content);
+    } catch (err) {
+      req.log.warn({ err }, "Resume auto-parse failed; storing without parse");
+      parsed = null;
+    }
+  }
+
   const [resume] = await db
     .insert(resumesTable)
     .values({
@@ -409,10 +452,71 @@ router.post("/candidates/:candidateId/resumes", async (req, res) => {
       fileUrl: body.fileUrl,
       content,
       version: Number(max) + 1,
+      ...(parsed
+        ? {
+            parsedSkills: parsed.skills,
+            parsedYearsExperience: parsed.yearsExperience,
+            parsedTitles: parsed.titles,
+            parsedEducation: parsed.education,
+            parsedAt: new Date(),
+          }
+        : {}),
     })
     .returning();
 
   res.status(201).json(CreateResumeResponse.parse(serializeResume(resume)));
 });
+
+router.post(
+  "/candidates/:candidateId/resumes/:resumeId/parse",
+  async (req, res) => {
+    const { candidateId, resumeId } = ParseResumeParams.parse(req.params);
+    const companyId = await companyIdForCandidate(candidateId);
+    const member = await requireMember(req, res, companyId);
+    if (!member) return;
+
+    const [resume] = await db
+      .select()
+      .from(resumesTable)
+      .where(
+        and(
+          eq(resumesTable.id, resumeId),
+          eq(resumesTable.candidateId, candidateId),
+        ),
+      )
+      .limit(1);
+    if (!resume) {
+      res.status(404).json({ error: "Resume not found" });
+      return;
+    }
+    if (!resume.content || resume.content.trim().length === 0) {
+      res.status(400).json({ error: "Resume has no content to parse" });
+      return;
+    }
+
+    let parsed: ParsedResume;
+    try {
+      parsed = await parseResumeContent(resume.content);
+    } catch (err) {
+      req.log.error({ err }, "Resume parse failed");
+      res.status(502).json({ error: "AI resume parsing is temporarily unavailable" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(resumesTable)
+      .set({
+        parsedSkills: parsed.skills,
+        parsedYearsExperience: parsed.yearsExperience,
+        parsedTitles: parsed.titles,
+        parsedEducation: parsed.education,
+        parsedAt: new Date(),
+      })
+      .where(eq(resumesTable.id, resumeId))
+      .returning();
+
+    res.json(ParseResumeResponse.parse(serializeResume(updated)));
+  },
+);
 
 export default router;

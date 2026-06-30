@@ -18,5 +18,15 @@ export interface Resume {
      */
   content?: string | null;
   version: number;
+  /** @nullable */
+  parsedSkills?: string[] | null;
+  /** @nullable */
+  parsedYearsExperience?: number | null;
+  /** @nullable */
+  parsedTitles?: string[] | null;
+  /** @nullable */
+  parsedEducation?: string[] | null;
+  /** @nullable */
+  parsedAt?: string | null;
   createdAt: string;
 }

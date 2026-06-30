@@ -78,7 +78,6 @@ const STAGE_COLORS = [
   "#ef4444",
 ];
 
-// Application Card Component
 function ApplicationCard({
   application,
   isDragging,
@@ -118,9 +117,42 @@ function ApplicationCard({
               })}
             </span>
           </div>
+
+          {(application.screeningFlag ||
+            (application.aiScore !== null &&
+              application.aiScore !== undefined)) && (
+            <div className="flex items-center gap-1.5 mt-2">
+              {application.screeningFlag && (
+                <ScreeningTag flag={application.screeningFlag} />
+              )}
+              {application.aiScore !== null &&
+                application.aiScore !== undefined && (
+                  <span className="text-[10px] font-medium text-primary">
+                    AI {application.aiScore}
+                  </span>
+                )}
+            </div>
+          )}
         </div>
       </div>
     </Card>
+  );
+}
+
+function ScreeningTag({ flag }: { flag: string }) {
+  const map: Record<string, string> = {
+    recommended: "bg-green-100 text-green-700 border-green-200",
+    review: "bg-amber-100 text-amber-800 border-amber-200",
+    unlikely: "bg-red-100 text-red-700 border-red-200",
+  };
+  return (
+    <span
+      className={`px-1.5 py-0.5 rounded text-[10px] font-medium border capitalize ${
+        map[flag] ?? "bg-gray-100 text-gray-700 border-gray-200"
+      }`}
+    >
+      {flag}
+    </span>
   );
 }
 
@@ -684,6 +716,7 @@ export function KanbanBoard({
     setActiveApp(null);
     setActiveStage(null);
     setOverId(null);
+
     if (!over) return;
 
     if (wasStageDrag) {

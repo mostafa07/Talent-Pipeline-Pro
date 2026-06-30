@@ -5,6 +5,7 @@
  * TalentFlow ATS API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AiBreakdown } from './aiBreakdown';
 import type { Candidate } from './candidate';
 
 export interface Application {
@@ -22,6 +23,12 @@ export interface Application {
   aiScore?: number | null;
   /** @nullable */
   aiSummary?: string | null;
+  aiBreakdown?: AiBreakdown | null;
+  /**
+     * recommended, review, unlikely
+     * @nullable
+     */
+  screeningFlag?: string | null;
   appliedAt: string;
   candidate?: Candidate | null;
   /** @nullable */

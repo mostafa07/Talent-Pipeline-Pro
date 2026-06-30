@@ -5,8 +5,10 @@ import {
   stagesTable,
   applicationsTable,
   activityTable,
+  candidatesTable,
+  resumesTable,
 } from "@workspace/db";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import {
   ListJobsQueryParams,
@@ -30,8 +32,18 @@ import {
   UpdateStageBody,
   UpdateStageResponse,
   DeleteStageParams,
+  RecommendCandidatesParams,
+  RecommendCandidatesResponse,
+  JobLeaderboardParams,
+  JobLeaderboardResponse,
 } from "@workspace/api-zod";
-import { companyIdForJob, iso, requireMember } from "../lib/ats";
+import {
+  companyIdForJob,
+  iso,
+  requireMember,
+  requireUserId,
+} from "../lib/ats";
+import { jsonCompletion, clampScore, AiError } from "../lib/ai";
 
 const router: IRouter = Router();
 
@@ -430,6 +442,257 @@ router.patch("/stages/:stageId", async (req, res) => {
   }
 
   res.json(UpdateStageResponse.parse(serializeStage(stage)));
+});
+
+function serializeCandidate(c: typeof candidatesTable.$inferSelect) {
+  return {
+    id: c.id,
+    companyId: c.companyId,
+    firstName: c.firstName,
+    lastName: c.lastName,
+    email: c.email,
+    phone: c.phone,
+    currentTitle: c.currentTitle,
+    currentCompany: c.currentCompany,
+    location: c.location,
+    linkedinUrl: c.linkedinUrl,
+    avatarUrl: c.avatarUrl,
+    createdAt: iso(c.createdAt),
+  };
+}
+
+function candidateProfileText(
+  c: typeof candidatesTable.$inferSelect,
+  resumeContent: string | null,
+): string {
+  return [
+    `Candidate #${c.id}: ${c.firstName} ${c.lastName}`,
+    c.currentTitle ? `Current title: ${c.currentTitle}` : "",
+    c.currentCompany ? `Current company: ${c.currentCompany}` : "",
+    c.location ? `Location: ${c.location}` : "",
+    resumeContent ? `Resume:\n${resumeContent}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function jobProfileText(job: typeof jobsTable.$inferSelect): string {
+  return [
+    `Job title: ${job.title}`,
+    job.department ? `Department: ${job.department}` : "",
+    job.location ? `Location: ${job.location}` : "",
+    job.description ? `Description:\n${job.description}` : "",
+    job.requirements ? `Requirements:\n${job.requirements}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+async function latestResumeByCandidate(
+  candidateIds: number[],
+): Promise<Map<number, string | null>> {
+  const map = new Map<number, string | null>();
+  if (candidateIds.length === 0) return map;
+  const resumes = await db
+    .select()
+    .from(resumesTable)
+    .where(inArray(resumesTable.candidateId, candidateIds))
+    .orderBy(sql`${resumesTable.version} DESC`);
+  for (const r of resumes) {
+    if (!map.has(r.candidateId)) {
+      map.set(r.candidateId, r.content ?? null);
+    }
+  }
+  return map;
+}
+
+router.post("/jobs/:jobId/recommended-candidates", async (req, res) => {
+  const { jobId } = RecommendCandidatesParams.parse(req.params);
+  const companyId = await companyIdForJob(jobId);
+  const member = await requireMember(req, res, companyId);
+  if (!member || companyId == null) return;
+
+  const [job] = await db
+    .select()
+    .from(jobsTable)
+    .where(eq(jobsTable.id, jobId))
+    .limit(1);
+  if (!job) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  const applied = await db
+    .select({ candidateId: applicationsTable.candidateId })
+    .from(applicationsTable)
+    .where(eq(applicationsTable.jobId, jobId));
+  const appliedIds = applied.map((a) => a.candidateId);
+
+  const conditions = [eq(candidatesTable.companyId, companyId)];
+  if (appliedIds.length > 0) {
+    conditions.push(notInArray(candidatesTable.id, appliedIds));
+  }
+  const pool = await db
+    .select()
+    .from(candidatesTable)
+    .where(and(...conditions))
+    .orderBy(sql`${candidatesTable.createdAt} DESC`)
+    .limit(40);
+
+  if (pool.length === 0) {
+    res.json(RecommendCandidatesResponse.parse([]));
+    return;
+  }
+
+  const resumeMap = await latestResumeByCandidate(pool.map((c) => c.id));
+  const profiles = pool
+    .map((c) => candidateProfileText(c, resumeMap.get(c.id) ?? null))
+    .join("\n\n---\n\n");
+
+  let ranked: { candidateId: number; score: number; reason: string }[];
+  try {
+    const parsed = await jsonCompletion<{
+      candidates?: { candidateId?: number; score?: number; reason?: string }[];
+    }>(
+      'You are an expert technical recruiter sourcing from a past-applicant pool. Given a job and a list of candidates, return the strongest matches. Respond ONLY with a compact JSON object (no markdown fences) of the form {"candidates": [{"candidateId": <id>, "score": <integer 0-100 fit>, "reason": "<one-sentence rationale>"}]}. Include only genuinely relevant candidates, ranked best first, at most 10. Always provide a non-empty reason for each.',
+      `JOB:\n${jobProfileText(job)}\n\nCANDIDATES:\n${profiles}`,
+    );
+    const list = Array.isArray(parsed.candidates) ? parsed.candidates : [];
+    const validIds = new Set(pool.map((c) => c.id));
+    ranked = list
+      .filter(
+        (r) =>
+          typeof r.candidateId === "number" &&
+          validIds.has(r.candidateId) &&
+          typeof r.reason === "string" &&
+          r.reason.trim().length > 0,
+      )
+      .map((r) => ({
+        candidateId: r.candidateId as number,
+        score: clampScore(r.score, 0),
+        reason: (r.reason as string).trim(),
+      }));
+    if (ranked.length === 0) {
+      throw new AiError("AI returned no usable recommendations");
+    }
+  } catch (err) {
+    req.log.error({ err }, "AI recommendation failed");
+    res.status(502).json({ error: "AI recommendations are temporarily unavailable" });
+    return;
+  }
+
+  const byId = new Map(pool.map((c) => [c.id, c]));
+  const result = ranked
+    .map((r) => {
+      const candidate = byId.get(r.candidateId);
+      if (!candidate) return null;
+      return {
+        candidate: serializeCandidate(candidate),
+        score: r.score,
+        reason: r.reason,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  res.json(RecommendCandidatesResponse.parse(result));
+});
+
+router.post("/jobs/:jobId/leaderboard", async (req, res) => {
+  const { jobId } = JobLeaderboardParams.parse(req.params);
+  const companyId = await companyIdForJob(jobId);
+  const member = await requireMember(req, res, companyId);
+  if (!member) return;
+
+  const [job] = await db
+    .select()
+    .from(jobsTable)
+    .where(eq(jobsTable.id, jobId))
+    .limit(1);
+  if (!job) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  const rows = await db
+    .select({ app: applicationsTable, candidate: candidatesTable })
+    .from(applicationsTable)
+    .innerJoin(
+      candidatesTable,
+      eq(applicationsTable.candidateId, candidatesTable.id),
+    )
+    .where(eq(applicationsTable.jobId, jobId));
+
+  if (rows.length === 0) {
+    res.json(JobLeaderboardResponse.parse([]));
+    return;
+  }
+
+  const resumeMap = await latestResumeByCandidate(
+    rows.map((r) => r.candidate.id),
+  );
+  const profiles = rows
+    .map(
+      (r) =>
+        `Application #${r.app.id}\n${candidateProfileText(
+          r.candidate,
+          resumeMap.get(r.candidate.id) ?? null,
+        )}`,
+    )
+    .join("\n\n---\n\n");
+
+  let ranked: { applicationId: number; score: number; rationale: string }[];
+  try {
+    const parsed = await jsonCompletion<{
+      entries?: {
+        applicationId?: number;
+        score?: number;
+        rationale?: string;
+      }[];
+    }>(
+      'You are an expert technical recruiter ranking applicants for a role. Respond ONLY with a compact JSON object (no markdown fences) of the form {"entries": [{"applicationId": <id>, "score": <integer 0-100 fit>, "rationale": "<one-line rationale>"}]}. Rank every application provided, best first. Always provide a non-empty rationale.',
+      `JOB:\n${jobProfileText(job)}\n\nAPPLICANTS:\n${profiles}`,
+    );
+    const list = Array.isArray(parsed.entries) ? parsed.entries : [];
+    const validIds = new Set(rows.map((r) => r.app.id));
+    ranked = list
+      .filter(
+        (e) =>
+          typeof e.applicationId === "number" &&
+          validIds.has(e.applicationId) &&
+          typeof e.rationale === "string" &&
+          e.rationale.trim().length > 0,
+      )
+      .map((e) => ({
+        applicationId: e.applicationId as number,
+        score: clampScore(e.score, 0),
+        rationale: (e.rationale as string).trim(),
+      }));
+    if (ranked.length === 0) {
+      throw new AiError("AI returned no usable rankings");
+    }
+  } catch (err) {
+    req.log.error({ err }, "AI leaderboard failed");
+    res.status(502).json({ error: "AI leaderboard is temporarily unavailable" });
+    return;
+  }
+
+  const byAppId = new Map(rows.map((r) => [r.app.id, r]));
+  const result = ranked
+    .map((r) => {
+      const row = byAppId.get(r.applicationId);
+      if (!row) return null;
+      return {
+        applicationId: row.app.id,
+        candidateId: row.candidate.id,
+        candidateName: `${row.candidate.firstName} ${row.candidate.lastName}`,
+        score: r.score,
+        rationale: r.rationale,
+        screeningFlag: row.app.screeningFlag ?? null,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  res.json(JobLeaderboardResponse.parse(result));
 });
 
 router.delete("/stages/:stageId", async (req, res) => {

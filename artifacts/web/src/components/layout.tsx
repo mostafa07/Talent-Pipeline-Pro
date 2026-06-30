@@ -14,7 +14,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -55,6 +57,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   {activeCompany?.name?.[0]?.toUpperCase() || "?"}
                 </div>
                 <span className="truncate">{activeCompany?.name || "Select Company"}</span>
+                {activeCompany?.isDemo && (
+                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px] flex-shrink-0">
+                    Demo
+                  </Badge>
+                )}
               </div>
               <ChevronsUpDown className="w-4 h-4 opacity-50 flex-shrink-0" />
             </DropdownMenuTrigger>
@@ -67,7 +74,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     {c.name?.[0]?.toUpperCase() || "?"}
                   </div>
                   <span className="truncate flex-1">{c.name}</span>
-                  {c.id === companyId && <Check className="w-4 h-4 text-primary" />}
+                  {c.isDemo && (
+                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px] flex-shrink-0">
+                      Demo
+                    </Badge>
+                  )}
+                  {c.id === companyId && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
@@ -132,6 +144,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <main className="flex-1 overflow-auto bg-background custom-scrollbar">
+        {activeCompany?.isDemo && (
+          <div className="flex items-start gap-2.5 px-6 py-3 bg-secondary/60 border-b border-border text-sm text-secondary-foreground">
+            <Info className="w-4 h-4 mt-0.5 flex-shrink-0 text-muted-foreground" />
+            <p>
+              You're in the shared <span className="font-medium">Demo</span> workspace. It's visible to everyone signed in, and any changes you make here can be seen and edited by others. Create your own workspace for private work.
+            </p>
+          </div>
+        )}
         {children}
       </main>
     </div>

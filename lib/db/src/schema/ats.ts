@@ -6,6 +6,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
@@ -127,16 +128,25 @@ export const jobsTable = pgTable("jobs", {
     .defaultNow(),
 });
 
-export const stagesTable = pgTable("stages", {
-  id: serial("id").primaryKey(),
-  jobId: integer("job_id")
-    .notNull()
-    .references(() => jobsTable.id, { onDelete: "cascade" }),
-  name: varchar("name").notNull(),
-  position: integer("position").notNull().default(0),
-  color: varchar("color").notNull().default("#6366f1"),
-  isFinal: integer("is_final").notNull().default(0),
-});
+export const stagesTable = pgTable(
+  "stages",
+  {
+    id: serial("id").primaryKey(),
+    jobId: integer("job_id")
+      .notNull()
+      .references(() => jobsTable.id, { onDelete: "cascade" }),
+    name: varchar("name").notNull(),
+    position: integer("position").notNull().default(0),
+    color: varchar("color").notNull().default("#6366f1"),
+    isFinal: integer("is_final").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("stages_job_id_position_unique").on(
+      table.jobId,
+      table.position,
+    ),
+  ],
+);
 
 export const candidatesTable = pgTable("candidates", {
   id: serial("id").primaryKey(),

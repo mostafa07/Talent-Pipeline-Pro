@@ -76,6 +76,39 @@ describe("jobs and candidates", () => {
     ).toBe(true);
   });
 
+  it("rejects a stage whose position collides with an existing stage", async () => {
+    const jobRes = await request(app)
+      .post("/api/jobs")
+      .set(...user.authHeader)
+      .send({ companyId, title: "Stage Collision Role" });
+    expect(jobRes.status).toBe(201);
+    const jobId = jobRes.body.id;
+
+    const first = await request(app)
+      .post(`/api/jobs/${jobId}/stages`)
+      .set(...user.authHeader)
+      .send({ name: "Custom A", position: 99 });
+    expect(first.status).toBe(201);
+
+    const collision = await request(app)
+      .post(`/api/jobs/${jobId}/stages`)
+      .set(...user.authHeader)
+      .send({ name: "Custom B", position: 99 });
+    expect(collision.status).toBe(409);
+
+    const otherStages = await request(app)
+      .get(`/api/jobs/${jobId}/stages`)
+      .set(...user.authHeader);
+    const someStage = otherStages.body.find(
+      (s: { position: number }) => s.position !== 99,
+    );
+    const moveOnto = await request(app)
+      .patch(`/api/stages/${someStage.id}`)
+      .set(...user.authHeader)
+      .send({ position: 99 });
+    expect(moveOnto.status).toBe(409);
+  });
+
   it("rejects creating a job for a company the user is not a member of", async () => {
     const outsider = await createTestUser();
     const res = await request(app)

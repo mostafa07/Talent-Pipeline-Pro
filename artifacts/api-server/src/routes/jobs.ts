@@ -35,6 +35,23 @@ import { companyIdForJob, iso, requireMember } from "../lib/ats";
 
 const router: IRouter = Router();
 
+// Postgres unique_violation. Raised when two stages on the same job would share
+// a position, enforced by the stages_job_id_position_unique index.
+const PG_UNIQUE_VIOLATION = "23505";
+
+function isUniqueViolation(err: unknown): boolean {
+  // Drizzle wraps the driver error in a DrizzleQueryError, so the pg error
+  // (which carries the SQLSTATE code) may sit on the cause chain.
+  let current: unknown = err;
+  while (typeof current === "object" && current !== null) {
+    if ((current as { code?: unknown }).code === PG_UNIQUE_VIOLATION) {
+      return true;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 const DEFAULT_STAGES = [
   { name: "Applied", color: "#64748b", isFinal: 0 },
   { name: "Screening", color: "#6366f1", isFinal: 0 },
@@ -320,33 +337,48 @@ router.post("/jobs/:jobId/stages", async (req, res) => {
   if (!member) return;
   const body = CreateStageBody.parse(req.body);
 
-  const stage = await db.transaction(async (tx) => {
-    // Serialize concurrent stage creation per job so two inserts cannot
-    // derive (and collide on) the same auto-computed position.
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${jobId})`);
+  let stage;
+  try {
+    stage = await db.transaction(async (tx) => {
+      // Serialize concurrent stage creation per job so two inserts cannot
+      // derive (and collide on) the same auto-computed position.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${jobId})`);
 
-    let position = body.position;
-    if (position === undefined) {
-      const [{ max }] = await tx
-        .select({ max: sql<number>`COALESCE(MAX(${stagesTable.position}), -1)` })
-        .from(stagesTable)
-        .where(eq(stagesTable.jobId, jobId));
-      position = Number(max) + 1;
+      let position = body.position;
+      if (position === undefined) {
+        const [{ max }] = await tx
+          .select({
+            max: sql<number>`COALESCE(MAX(${stagesTable.position}), -1)`,
+          })
+          .from(stagesTable)
+          .where(eq(stagesTable.jobId, jobId));
+        position = Number(max) + 1;
+      }
+
+      const [created] = await tx
+        .insert(stagesTable)
+        .values({
+          jobId,
+          name: body.name,
+          position,
+          color: body.color ?? "#6366f1",
+          isFinal: body.isFinal ? 1 : 0,
+        })
+        .returning();
+
+      return created;
+    });
+  } catch (err) {
+    // The DB-level unique index is the final guard: an explicit position that
+    // collides with an existing stage on this job lands here.
+    if (isUniqueViolation(err)) {
+      res
+        .status(409)
+        .json({ error: "A stage already occupies that position for this job" });
+      return;
     }
-
-    const [created] = await tx
-      .insert(stagesTable)
-      .values({
-        jobId,
-        name: body.name,
-        position,
-        color: body.color ?? "#6366f1",
-        isFinal: body.isFinal ? 1 : 0,
-      })
-      .returning();
-
-    return created;
-  });
+    throw err;
+  }
 
   res.status(201).json(CreateStageResponse.parse(serializeStage(stage)));
 });
@@ -367,16 +399,29 @@ router.patch("/stages/:stageId", async (req, res) => {
   if (!member) return;
   const body = UpdateStageBody.parse(req.body);
 
-  const [stage] = await db
-    .update(stagesTable)
-    .set({
-      ...(body.name !== undefined ? { name: body.name } : {}),
-      ...(body.color !== undefined ? { color: body.color } : {}),
-      ...(body.position !== undefined ? { position: body.position } : {}),
-      ...(body.isFinal !== undefined ? { isFinal: body.isFinal ? 1 : 0 } : {}),
-    })
-    .where(eq(stagesTable.id, stageId))
-    .returning();
+  let stage;
+  try {
+    [stage] = await db
+      .update(stagesTable)
+      .set({
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.color !== undefined ? { color: body.color } : {}),
+        ...(body.position !== undefined ? { position: body.position } : {}),
+        ...(body.isFinal !== undefined ? { isFinal: body.isFinal ? 1 : 0 } : {}),
+      })
+      .where(eq(stagesTable.id, stageId))
+      .returning();
+  } catch (err) {
+    // Moving a stage onto a position already held by a sibling stage on the
+    // same job is rejected by the unique index rather than corrupting order.
+    if (isUniqueViolation(err)) {
+      res
+        .status(409)
+        .json({ error: "A stage already occupies that position for this job" });
+      return;
+    }
+    throw err;
+  }
 
   res.json(UpdateStageResponse.parse(serializeStage(stage)));
 });

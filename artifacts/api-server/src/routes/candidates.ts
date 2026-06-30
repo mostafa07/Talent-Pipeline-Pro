@@ -29,6 +29,7 @@ import {
 } from "@workspace/api-zod";
 import {
   companyIdForCandidate,
+  findCandidateByEmail,
   iso,
   requireMember,
 } from "../lib/ats";
@@ -103,19 +104,12 @@ router.post("/candidates", async (req, res) => {
   if (!member) return;
 
   if (body.email) {
-    const [existing] = await db
-      .select({ id: candidatesTable.id })
-      .from(candidatesTable)
-      .where(
-        and(
-          eq(candidatesTable.companyId, body.companyId),
-          ilike(candidatesTable.email, body.email),
-        ),
-      )
-      .limit(1);
+    const existing = await findCandidateByEmail(body.companyId, body.email);
     if (existing) {
       res.status(409).json({
-        error: `A candidate with the email "${body.email}" already exists in this workspace.`,
+        error: `A candidate with the email "${body.email}" already exists in this workspace: ${existing.firstName} ${existing.lastName}.`,
+        existingCandidateId: existing.id,
+        existingCandidateName: `${existing.firstName} ${existing.lastName}`,
       });
       return;
     }

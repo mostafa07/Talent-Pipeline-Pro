@@ -109,6 +109,33 @@ describe("jobs and candidates", () => {
     expect(moveOnto.status).toBe(409);
   });
 
+  it("blocks duplicate-email candidates and surfaces the existing match", async () => {
+    const first = await request(app)
+      .post("/api/candidates")
+      .set(...user.authHeader)
+      .send({
+        companyId,
+        firstName: "Dup",
+        lastName: "Original",
+        email: "dup.guard@example.com",
+      });
+    expect(first.status).toBe(201);
+
+    const dupe = await request(app)
+      .post("/api/candidates")
+      .set(...user.authHeader)
+      .send({
+        companyId,
+        firstName: "Dup",
+        lastName: "Parsed",
+        email: "DUP.GUARD@example.com",
+      });
+    expect(dupe.status).toBe(409);
+    expect(dupe.body.existingCandidateId).toBe(first.body.id);
+    expect(dupe.body.existingCandidateName).toBe("Dup Original");
+    expect(typeof dupe.body.error).toBe("string");
+  });
+
   it("rejects creating a job for a company the user is not a member of", async () => {
     const outsider = await createTestUser();
     const res = await request(app)

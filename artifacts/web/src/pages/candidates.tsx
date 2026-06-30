@@ -7,7 +7,7 @@ import {
 } from "@workspace/api-client-react";
 import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { MapPin, Briefcase, Mail, Plus, Search, RotateCcw } from "lucide-react";
@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { PageTransition } from "@/lib/motion";
 
 const emptyForm = {
@@ -39,6 +40,7 @@ export default function Candidates() {
   const { companyId } = useAppContext();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
@@ -127,14 +129,33 @@ export default function Candidates() {
           toast({ title: "Candidate added." });
         },
         onError: (error) => {
-          const apiError = error as { status?: number; data?: { error?: string } };
+          const apiError = error as {
+            status?: number;
+            data?: {
+              error?: string;
+              existingCandidateId?: number;
+              existingCandidateName?: string;
+            };
+          };
           if (apiError?.status === 409) {
+            const existingId = apiError.data?.existingCandidateId;
             toast({
               title: "Duplicate candidate",
               description:
                 apiError.data?.error ??
                 "A candidate with this email already exists in this workspace.",
               variant: "destructive",
+              action: existingId ? (
+                <ToastAction
+                  altText="View existing candidate"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(`/candidates/${existingId}`);
+                  }}
+                >
+                  View
+                </ToastAction>
+              ) : undefined,
             });
             return;
           }

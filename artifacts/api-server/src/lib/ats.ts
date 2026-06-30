@@ -6,7 +6,7 @@ import {
   candidatesTable,
   applicationsTable,
 } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ilike } from "drizzle-orm";
 
 export function iso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
@@ -55,6 +55,33 @@ export async function requireMember(
     return null;
   }
   return { userId, role: member.role };
+}
+
+export async function findCandidateByEmail(
+  companyId: number,
+  email: string | null | undefined,
+): Promise<{
+  id: number;
+  firstName: string;
+  lastName: string;
+} | null> {
+  const trimmed = email?.trim();
+  if (!trimmed) return null;
+  const rows = await db
+    .select({
+      id: candidatesTable.id,
+      firstName: candidatesTable.firstName,
+      lastName: candidatesTable.lastName,
+    })
+    .from(candidatesTable)
+    .where(
+      and(
+        eq(candidatesTable.companyId, companyId),
+        ilike(candidatesTable.email, trimmed),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 export async function companyIdForJob(jobId: number): Promise<number | null> {

@@ -16,6 +16,7 @@ export * from './authUser';
 export * from './authUserEnvelope';
 export * from './beginBrowserLoginParams';
 export * from './candidate';
+export * from './candidateConflict';
 export * from './candidateDetail';
 export * from './candidateInput';
 export * from './candidateUpdate';

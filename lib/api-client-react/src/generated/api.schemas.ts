@@ -272,6 +272,14 @@ export interface Candidate {
   createdAt: string;
 }
 
+export interface CandidateConflict {
+  error: string;
+  /** ID of the existing candidate that matched on email */
+  existingCandidateId: number;
+  /** Full name of the existing candidate that matched on email */
+  existingCandidateName: string;
+}
+
 export interface Resume {
   id: number;
   candidateId: number;

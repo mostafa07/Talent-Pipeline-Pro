@@ -555,7 +555,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/CandidateConflict"
   /candidates/{candidateId}:
     get:
       operationId: getCandidate
@@ -1401,6 +1401,18 @@ components:
           type: ["string", "null"]
         createdAt:
           type: string
+    CandidateConflict:
+      type: object
+      required: [error, existingCandidateId, existingCandidateName]
+      properties:
+        error:
+          type: string
+        existingCandidateId:
+          type: integer
+          description: ID of the existing candidate that matched on email
+        existingCandidateName:
+          type: string
+          description: Full name of the existing candidate that matched on email
     CandidateDetail:
       type: object
       required: [id, companyId, firstName, lastName, createdAt]

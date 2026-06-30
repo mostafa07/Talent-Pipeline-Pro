@@ -47,22 +47,22 @@ const colors = {
     text: "#f5f5f5",
     tint: "#9d66f4",
 
-    background: "#0b0b0e",
+    background: "#16212c",
     foreground: "#f5f5f5",
 
-    card: "#131318",
+    card: "#1d2a35",
     cardForeground: "#f5f5f5",
 
     primary: "#9d66f4",
     primaryForeground: "#100f15",
 
-    secondary: "#212125",
+    secondary: "#2b3946",
     secondaryForeground: "#f5f5f5",
 
-    muted: "#212125",
-    mutedForeground: "#9999a3",
+    muted: "#2b3946",
+    mutedForeground: "#a1afba",
 
-    accent: "#2d1e47",
+    accent: "#412f6a",
     accentForeground: "#dac6fc",
 
     destructive: "#df4040",
@@ -72,8 +72,8 @@ const colors = {
     warning: "#fbbf24",
     info: "#60a5fa",
 
-    border: "#26262b",
-    input: "#2b2b30",
+    border: "#313e49",
+    input: "#374653",
   },
 
   // Border radius (px). Synced from web --radius (0.65rem ~= 10px).

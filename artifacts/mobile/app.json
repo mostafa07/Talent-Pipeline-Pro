@@ -13,7 +13,7 @@
       "resizeMode": "contain",
       "backgroundColor": "#fcfcfd",
       "dark": {
-        "backgroundColor": "#0b0b0e"
+        "backgroundColor": "#16212c"
       }
     },
     "ios": {

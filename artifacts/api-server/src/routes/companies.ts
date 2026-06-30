@@ -149,6 +149,10 @@ router.patch("/companies/:companyId", async (req, res) => {
   const { companyId } = UpdateCompanyParams.parse(req.params);
   const member = await requireMember(req, res, companyId);
   if (!member) return;
+  if (member.role !== "admin") {
+    res.status(403).json({ error: "Only admins can edit company details" });
+    return;
+  }
   const body = UpdateCompanyBody.parse(req.body);
 
   const [company] = await db

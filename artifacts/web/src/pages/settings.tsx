@@ -3,6 +3,8 @@ import { useGetCompany, useUpdateCompany, getGetCompanyQueryKey, getListCompanie
 import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
 
@@ -11,7 +13,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: company, isLoading } = useGetCompany(
+  const { data: company, isLoading, isError, refetch } = useGetCompany(
     companyId!,
     { query: { enabled: !!companyId, queryKey: getGetCompanyQueryKey(companyId!) } }
   );
@@ -54,6 +56,30 @@ export default function Settings() {
   };
 
   if (isLoading) return <div className="p-8 animate-pulse"><div className="h-64 bg-muted rounded-lg"></div></div>;
+
+  if (isError) {
+    return (
+      <PageTransition className="p-8 max-w-3xl mx-auto space-y-8">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Workspace Settings</h1>
+          <p className="text-muted-foreground mt-1">Manage your company's profile and preferences.</p>
+        </div>
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Failed to load settings</AlertTitle>
+          <AlertDescription className="flex items-center gap-3">
+            <span>Something went wrong while fetching your workspace.</span>
+            <button
+              onClick={() => refetch()}
+              className="underline font-medium hover:opacity-80"
+            >
+              Try again
+            </button>
+          </AlertDescription>
+        </Alert>
+      </PageTransition>
+    );
+  }
 
   return (
     <PageTransition className="p-8 max-w-3xl mx-auto space-y-8">

@@ -4,7 +4,8 @@ import { useAppContext } from "@/lib/context";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Mail, Shield, UserPlus, Search } from "lucide-react";
+import { Mail, Shield, UserPlus, Search, AlertCircle } from "lucide-react";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
@@ -19,7 +20,7 @@ export default function Team() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
 
-  const { data: members, isLoading } = useListMembers(
+  const { data: members, isLoading, isError, refetch } = useListMembers(
     companyId ?? 0,
     { query: { enabled: !!companyId, queryKey: getListMembersQueryKey(companyId ?? 0) } }
   );
@@ -141,7 +142,21 @@ export default function Team() {
         </select>
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Failed to load team members</AlertTitle>
+          <AlertDescription className="flex items-center gap-3">
+            <span>Something went wrong while fetching your team.</span>
+            <button
+              onClick={() => refetch()}
+              className="underline font-medium hover:opacity-80"
+            >
+              Try again
+            </button>
+          </AlertDescription>
+        </Alert>
+      ) : isLoading ? (
         <div className="space-y-4">
           {[1,2,3].map(i => <div key={i} className="h-20 bg-muted animate-pulse rounded-lg"></div>)}
         </div>

@@ -4,16 +4,34 @@ import { useAppContext } from "@/lib/context";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 
+const NAME_MAX_LENGTH = 100;
+
 export default function CreateCompany() {
   const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const createCompany = useCreateCompany();
   const { setCompanyId } = useAppContext();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
+  const validate = (value: string): string | null => {
+    const trimmed = value.trim();
+    if (!trimmed) return "Company name is required.";
+    if (trimmed.length > NAME_MAX_LENGTH)
+      return `Company name must be ${NAME_MAX_LENGTH} characters or fewer.`;
+    return null;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createCompany.mutate({ data: { name } }, {
+    const trimmed = name.trim();
+    const validationError = validate(name);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError(null);
+    createCompany.mutate({ data: { name: trimmed } }, {
       onSuccess: (company) => {
         setCompanyId(company.id);
         toast({ title: "Company created successfully." });
@@ -35,10 +53,17 @@ export default function CreateCompany() {
             <input 
               type="text" 
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full p-2 border rounded-md"
-              required
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError(null);
+              }}
+              maxLength={NAME_MAX_LENGTH}
+              aria-invalid={!!error}
+              className={`w-full p-2 border rounded-md ${error ? "border-destructive" : ""}`}
             />
+            {error && (
+              <p className="text-sm text-destructive mt-1">{error}</p>
+            )}
           </div>
           <button 
             type="submit" 

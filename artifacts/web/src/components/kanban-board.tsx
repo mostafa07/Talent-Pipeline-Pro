@@ -7,31 +7,71 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  useDroppable,
   DragStartEvent,
   DragOverEvent,
   DragEndEvent,
   defaultDropAnimationSideEffects,
+  CollisionDetection,
 } from "@dnd-kit/core";
 import {
   SortableContext,
   sortableKeyboardCoordinates,
+  horizontalListSortingStrategy,
   useSortable,
+  arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Application, Stage } from "@workspace/api-client-react";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocation } from "wouter";
 
 export type GroupByField = "none" | "source" | "status";
+
+export type StageEdit = { name?: string; color?: string };
 
 type KanbanBoardProps = {
   stages: Stage[];
   applications: Application[];
   onMoveApplication: (applicationId: number, stageId: number) => void;
   groupBy?: GroupByField;
+  onReorderStages?: (orderedStageIds: number[]) => void;
+  onUpdateStage?: (stageId: number, data: StageEdit) => void;
+  onCreateStage?: (data: { name: string; color: string }) => void;
+  onDeleteStage?: (stageId: number) => void;
 };
+
+const STAGE_COLORS = [
+  "#64748b",
+  "#6366f1",
+  "#8b5cf6",
+  "#ec4899",
+  "#f59e0b",
+  "#10b981",
+  "#14b8a6",
+  "#0ea5e9",
+  "#ef4444",
+];
 
 // Application Card Component
 function ApplicationCard({
@@ -114,6 +154,152 @@ function SortableApplicationCard({ application }: { application: Application }) 
   );
 }
 
+function StageEditor({
+  stage,
+  onUpdateStage,
+  onDeleteStage,
+  canDelete,
+}: {
+  stage: Stage;
+  onUpdateStage: (stageId: number, data: StageEdit) => void;
+  onDeleteStage?: (stageId: number) => void;
+  canDelete: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [name, setName] = React.useState(stage.name);
+  const [color, setColor] = React.useState(stage.color || "#6366f1");
+
+  React.useEffect(() => {
+    if (open) {
+      setName(stage.name);
+      setColor(stage.color || "#6366f1");
+    }
+  }, [open, stage.name, stage.color]);
+
+  const save = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const data: StageEdit = {};
+    if (trimmed !== stage.name) data.name = trimmed;
+    if (color !== (stage.color || "#6366f1")) data.color = color;
+    if (data.name !== undefined || data.color !== undefined) {
+      onUpdateStage(stage.id, data);
+    }
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            className="text-muted-foreground hover:text-foreground transition-colors p-0.5 rounded"
+            aria-label="Edit stage"
+            title="Edit stage"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-64" align="end">
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor={`stage-name-${stage.id}`}>Stage name</Label>
+              <Input
+                id={`stage-name-${stage.id}`}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") save();
+                }}
+                autoFocus
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Color</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {STAGE_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setColor(c)}
+                    className={`w-6 h-6 rounded-full transition-transform ${
+                      color.toLowerCase() === c.toLowerCase()
+                        ? "ring-2 ring-offset-2 ring-foreground scale-110"
+                        : "hover:scale-110"
+                    }`}
+                    style={{ backgroundColor: c }}
+                    aria-label={`Use color ${c}`}
+                  />
+                ))}
+                <label
+                  className="w-6 h-6 rounded-full border border-dashed border-border flex items-center justify-center cursor-pointer overflow-hidden"
+                  title="Custom color"
+                  style={{ backgroundColor: color }}
+                >
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={(e) => setColor(e.target.value)}
+                    className="opacity-0 w-0 h-0"
+                  />
+                </label>
+              </div>
+            </div>
+            <div className="flex items-center justify-between pt-1">
+              {canDelete && onDeleteStage ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setConfirmOpen(true);
+                  }}
+                  className="text-destructive hover:text-destructive/80 text-sm flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={save}
+                disabled={!name.trim()}
+                className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-sm font-medium disabled:opacity-50"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
+
+      {onDeleteStage && (
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete "{stage.name}" stage?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Candidates currently in this stage will be moved to another
+                stage. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => onDeleteStage(stage.id)}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </>
+  );
+}
+
 function StageColumn({
   stage,
   applications,
@@ -125,7 +311,7 @@ function StageColumn({
   droppableId: string;
   isOver?: boolean;
 }) {
-  const { setNodeRef } = useSortable({
+  const { setNodeRef } = useDroppable({
     id: droppableId,
     data: { type: "Stage", stage },
   });
@@ -140,16 +326,16 @@ function StageColumn({
       }`}
     >
       <div className="p-3 border-b border-border/50 flex items-center justify-between bg-card rounded-t-xl">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           {stage.color && (
             <div
-              className="w-2.5 h-2.5 rounded-full"
+              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
               style={{ backgroundColor: stage.color }}
             />
           )}
-          <h3 className="font-semibold text-sm">{stage.name}</h3>
+          <h3 className="font-semibold text-sm truncate">{stage.name}</h3>
         </div>
-        <span className="text-xs font-medium bg-muted px-2 py-0.5 rounded-full">
+        <span className="text-xs font-medium bg-muted px-2 py-0.5 rounded-full flex-shrink-0">
           {applications.length}
         </span>
       </div>
@@ -172,6 +358,193 @@ function StageColumn({
   );
 }
 
+function ManageableStageColumn({
+  stage,
+  applications,
+  isOver,
+  onUpdateStage,
+  onDeleteStage,
+  canDelete,
+}: {
+  stage: Stage;
+  applications: Application[];
+  isOver?: boolean;
+  onUpdateStage: (stageId: number, data: StageEdit) => void;
+  onDeleteStage?: (stageId: number) => void;
+  canDelete: boolean;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setSortRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: `stagecol-${stage.id}`,
+    data: { type: "StageColumn", stage },
+  });
+
+  const { setNodeRef: setDropRef } = useDroppable({
+    id: `stage-${stage.id}`,
+    data: { type: "Stage", stage },
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setSortRef}
+      style={style}
+      className={`flex flex-col rounded-xl border w-[300px] flex-shrink-0 max-h-full transition-colors duration-200 ${
+        isDragging ? "opacity-50" : ""
+      } ${
+        isOver
+          ? "bg-primary/5 border-primary/40 ring-2 ring-primary/30"
+          : "bg-muted/30 border-border/50"
+      }`}
+    >
+      <div className="p-3 border-b border-border/50 flex items-center justify-between bg-card rounded-t-xl gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            className="text-muted-foreground/60 hover:text-foreground cursor-grab active:cursor-grabbing touch-none flex-shrink-0"
+            aria-label="Drag to reorder stage"
+            title="Drag to reorder"
+            {...attributes}
+            {...listeners}
+          >
+            <GripVertical className="w-4 h-4" />
+          </button>
+          {stage.color && (
+            <div
+              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+              style={{ backgroundColor: stage.color }}
+            />
+          )}
+          <h3 className="font-semibold text-sm truncate">{stage.name}</h3>
+        </div>
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          <span className="text-xs font-medium bg-muted px-2 py-0.5 rounded-full">
+            {applications.length}
+          </span>
+          <StageEditor
+            stage={stage}
+            onUpdateStage={onUpdateStage}
+            onDeleteStage={onDeleteStage}
+            canDelete={canDelete}
+          />
+        </div>
+      </div>
+      <div
+        ref={setDropRef}
+        className="p-2 overflow-y-auto flex-1 custom-scrollbar min-h-[150px]"
+      >
+        <SortableContext items={applications.map((a) => `app-${a.id}`)}>
+          {applications.length ? (
+            applications.map((app) => (
+              <SortableApplicationCard key={app.id} application={app} />
+            ))
+          ) : (
+            <div
+              className={`h-full min-h-[120px] flex items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground transition-colors ${isOver ? "border-primary/40 text-primary" : "border-border/60"}`}
+            >
+              {isOver ? "Drop here" : "No candidates"}
+            </div>
+          )}
+        </SortableContext>
+      </div>
+    </div>
+  );
+}
+
+function AddStageColumn({
+  onCreateStage,
+}: {
+  onCreateStage: (data: { name: string; color: string }) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [name, setName] = React.useState("");
+  const [color, setColor] = React.useState(STAGE_COLORS[1]);
+
+  const create = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    onCreateStage({ name: trimmed, color });
+    setName("");
+    setColor(STAGE_COLORS[1]);
+    setOpen(false);
+  };
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) {
+          setName("");
+          setColor(STAGE_COLORS[1]);
+        }
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/70 w-[260px] flex-shrink-0 min-h-[150px] text-muted-foreground hover:text-foreground hover:border-primary/40 hover:bg-muted/30 transition-colors gap-2">
+          <Plus className="w-5 h-5" />
+          <span className="text-sm font-medium">Add stage</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64" align="start">
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="new-stage-name">Stage name</Label>
+            <Input
+              id="new-stage-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") create();
+              }}
+              placeholder="e.g. Take-home"
+              autoFocus
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Color</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {STAGE_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  className={`w-6 h-6 rounded-full transition-transform ${
+                    color.toLowerCase() === c.toLowerCase()
+                      ? "ring-2 ring-offset-2 ring-foreground scale-110"
+                      : "hover:scale-110"
+                  }`}
+                  style={{ backgroundColor: c }}
+                  aria-label={`Use color ${c}`}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={create}
+              disabled={!name.trim()}
+              className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-sm font-medium disabled:opacity-50"
+            >
+              Add stage
+            </button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function groupLabel(field: GroupByField, key: string): string {
   if (key === "__unknown__") return "Unspecified";
   return key.charAt(0).toUpperCase() + key.slice(1);
@@ -182,9 +555,23 @@ export function KanbanBoard({
   applications,
   onMoveApplication,
   groupBy = "none",
+  onReorderStages,
+  onUpdateStage,
+  onCreateStage,
+  onDeleteStage,
 }: KanbanBoardProps) {
   const [activeApp, setActiveApp] = React.useState<Application | null>(null);
+  const [activeStage, setActiveStage] = React.useState<Stage | null>(null);
   const [overId, setOverId] = React.useState<string | null>(null);
+
+  // Stage management (reorder, edit, add, delete) is available in the default,
+  // ungrouped board view where each stage appears exactly once.
+  const canManageStages =
+    groupBy === "none" &&
+    !!onReorderStages &&
+    !!onUpdateStage &&
+    !!onCreateStage &&
+    !!onDeleteStage;
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -196,6 +583,16 @@ export function KanbanBoard({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+
+  const collisionDetection: CollisionDetection = React.useCallback((args) => {
+    const activeType = args.active.data.current?.type;
+    const containers = args.droppableContainers.filter((c) => {
+      const t = c.data.current?.type;
+      if (activeType === "StageColumn") return t === "StageColumn";
+      return t === "Stage" || t === "Application";
+    });
+    return closestCorners({ ...args, droppableContainers: containers });
+  }, []);
 
   const groups = useMemo(() => {
     if (groupBy === "none") {
@@ -231,11 +628,14 @@ export function KanbanBoard({
     const { active } = event;
     if (active.data.current?.type === "Application") {
       setActiveApp(active.data.current.application);
+    } else if (active.data.current?.type === "StageColumn") {
+      setActiveStage(active.data.current.stage);
     }
   };
 
   const handleDragOver = (event: DragOverEvent) => {
-    const { over } = event;
+    const { active, over } = event;
+    if (active.data.current?.type === "StageColumn") return;
     if (!over) {
       setOverId(null);
       return;
@@ -249,9 +649,25 @@ export function KanbanBoard({
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
+    const wasStageDrag = active.data.current?.type === "StageColumn";
     setActiveApp(null);
+    setActiveStage(null);
     setOverId(null);
     if (!over) return;
+
+    if (wasStageDrag) {
+      if (!onReorderStages) return;
+      if (over.data.current?.type !== "StageColumn") return;
+      const activeStageId = active.data.current?.stage.id as number;
+      const overStageId = over.data.current?.stage.id as number;
+      if (activeStageId === overStageId) return;
+      const ids = stages.map((s) => s.id);
+      const from = ids.indexOf(activeStageId);
+      const to = ids.indexOf(overStageId);
+      if (from === -1 || to === -1) return;
+      onReorderStages(arrayMove(ids, from, to));
+      return;
+    }
 
     if (active.data.current?.type === "Application") {
       const activeApplicationId = active.data.current.application.id;
@@ -276,7 +692,7 @@ export function KanbanBoard({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collisionDetection}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
@@ -295,28 +711,59 @@ export function KanbanBoard({
               </div>
             )}
             <div className="flex items-start gap-4">
-              {stages.map((stage) => {
-                const stageApps = group.apps.filter(
-                  (a) => a.stageId === stage.id,
-                );
-                const droppableId =
-                  groupBy === "none"
-                    ? `stage-${stage.id}`
-                    : `stage-${stage.id}::${group.key}`;
-                return (
-                  <StageColumn
-                    key={droppableId}
-                    stage={stage}
-                    applications={stageApps}
-                    droppableId={droppableId}
-                    isOver={
-                      activeApp != null &&
-                      overId === droppableId &&
-                      activeApp.stageId !== stage.id
-                    }
-                  />
-                );
-              })}
+              {canManageStages ? (
+                <SortableContext
+                  items={stages.map((s) => `stagecol-${s.id}`)}
+                  strategy={horizontalListSortingStrategy}
+                >
+                  {stages.map((stage) => {
+                    const stageApps = group.apps.filter(
+                      (a) => a.stageId === stage.id,
+                    );
+                    return (
+                      <ManageableStageColumn
+                        key={stage.id}
+                        stage={stage}
+                        applications={stageApps}
+                        isOver={
+                          activeApp != null &&
+                          overId === `stage-${stage.id}` &&
+                          activeApp.stageId !== stage.id
+                        }
+                        onUpdateStage={onUpdateStage!}
+                        onDeleteStage={onDeleteStage}
+                        canDelete={stages.length > 1}
+                      />
+                    );
+                  })}
+                </SortableContext>
+              ) : (
+                stages.map((stage) => {
+                  const stageApps = group.apps.filter(
+                    (a) => a.stageId === stage.id,
+                  );
+                  const droppableId =
+                    groupBy === "none"
+                      ? `stage-${stage.id}`
+                      : `stage-${stage.id}::${group.key}`;
+                  return (
+                    <StageColumn
+                      key={droppableId}
+                      stage={stage}
+                      applications={stageApps}
+                      droppableId={droppableId}
+                      isOver={
+                        activeApp != null &&
+                        overId === droppableId &&
+                        activeApp.stageId !== stage.id
+                      }
+                    />
+                  );
+                })
+              )}
+              {canManageStages && (
+                <AddStageColumn onCreateStage={onCreateStage!} />
+              )}
             </div>
           </div>
         ))}
@@ -329,7 +776,21 @@ export function KanbanBoard({
           }),
         }}
       >
-        {activeApp ? <ApplicationCard application={activeApp} overlay /> : null}
+        {activeApp ? (
+          <ApplicationCard application={activeApp} overlay />
+        ) : activeStage ? (
+          <div className="flex flex-col rounded-xl border w-[300px] bg-card shadow-lg ring-2 ring-primary rotate-1">
+            <div className="p-3 border-b border-border/50 flex items-center gap-2">
+              {activeStage.color && (
+                <div
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: activeStage.color }}
+                />
+              )}
+              <h3 className="font-semibold text-sm">{activeStage.name}</h3>
+            </div>
+          </div>
+        ) : null}
       </DragOverlay>
     </DndContext>
   );

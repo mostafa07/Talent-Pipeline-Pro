@@ -10,8 +10,12 @@ import {
   useUpdateApplication,
   useUpdateJob,
   useCreateApplication,
+  useUpdateStage,
+  useCreateStage,
+  useDeleteStage,
   useListCandidates,
   getListCandidatesQueryKey,
+  type Stage,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { KanbanBoard, type GroupByField } from "@/components/kanban-board";
@@ -73,6 +77,9 @@ export default function JobDetail() {
   const updateApplication = useUpdateApplication();
   const updateJob = useUpdateJob();
   const createApplication = useCreateApplication();
+  const updateStage = useUpdateStage();
+  const createStage = useCreateStage();
+  const deleteStage = useDeleteStage();
 
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -134,6 +141,103 @@ export default function JobDetail() {
             queryKey: getListJobApplicationsQueryKey(jobId),
           });
         },
+      },
+    );
+  };
+
+  const handleReorderStages = (orderedStageIds: number[]) => {
+    const byId = new Map(stages.map((s) => [s.id, s]));
+    queryClient.setQueryData(
+      getListStagesQueryKey(jobId),
+      orderedStageIds
+        .map((id, idx) => {
+          const s = byId.get(id);
+          return s ? { ...s, position: idx } : undefined;
+        })
+        .filter(Boolean),
+    );
+
+    Promise.all(
+      orderedStageIds.map((id, idx) => {
+        const original = byId.get(id);
+        if (!original || original.position === idx) return Promise.resolve();
+        return updateStage.mutateAsync({
+          stageId: id,
+          data: { position: idx },
+        });
+      }),
+    )
+      .then(() => {
+        queryClient.invalidateQueries({
+          queryKey: getListStagesQueryKey(jobId),
+        });
+      })
+      .catch(() => {
+        queryClient.invalidateQueries({
+          queryKey: getListStagesQueryKey(jobId),
+        });
+        toast({ title: "Failed to reorder stages.", variant: "destructive" });
+      });
+  };
+
+  const handleUpdateStage = (
+    stageId: number,
+    data: { name?: string; color?: string },
+  ) => {
+    queryClient.setQueryData(
+      getListStagesQueryKey(jobId),
+      (old: Stage[] | undefined) =>
+        old?.map((s) => (s.id === stageId ? { ...s, ...data } : s)),
+    );
+    updateStage.mutate(
+      { stageId, data },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListStagesQueryKey(jobId),
+          });
+        },
+        onError: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListStagesQueryKey(jobId),
+          });
+          toast({ title: "Failed to update stage.", variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleCreateStage = (data: { name: string; color: string }) => {
+    createStage.mutate(
+      { jobId, data },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListStagesQueryKey(jobId),
+          });
+          toast({ title: "Stage added." });
+        },
+        onError: () =>
+          toast({ title: "Failed to add stage.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleDeleteStage = (stageId: number) => {
+    deleteStage.mutate(
+      { stageId },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getListStagesQueryKey(jobId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: getListJobApplicationsQueryKey(jobId),
+          });
+          toast({ title: "Stage removed." });
+        },
+        onError: () =>
+          toast({ title: "Failed to remove stage.", variant: "destructive" }),
       },
     );
   };
@@ -304,6 +408,10 @@ export default function JobDetail() {
             applications={applications}
             onMoveApplication={handleMoveApplication}
             groupBy={groupBy}
+            onReorderStages={handleReorderStages}
+            onUpdateStage={handleUpdateStage}
+            onCreateStage={handleCreateStage}
+            onDeleteStage={handleDeleteStage}
           />
         )}
       </div>

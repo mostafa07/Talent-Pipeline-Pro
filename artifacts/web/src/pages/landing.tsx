@@ -12,6 +12,7 @@ import {
   MessageSquare,
   ArrowRight,
   Check,
+  Quote,
 } from "lucide-react";
 
 function Logo() {
@@ -55,6 +56,33 @@ const features = [
     icon: ShieldCheck,
     title: "Multi-tenant workspaces",
     body: "Separate company workspaces with admin, recruiter, and interviewer roles keep each team's data isolated and secure.",
+  },
+];
+
+const testimonials = [
+  {
+    quote:
+      "TalentFlow replaced three different tools for us. Our recruiters finally have one place to move candidates, leave feedback, and keep everyone aligned.",
+    name: "Maya Chen",
+    role: "Head of Talent",
+    company: "Northwind Labs",
+    initials: "MC",
+  },
+  {
+    quote:
+      "The AI candidate analysis is a genuine time-saver. We spend our hours on the strongest applicants instead of digging through resumes.",
+    name: "David Okafor",
+    role: "Senior Recruiter",
+    company: "Brightpath Health",
+    initials: "DO",
+  },
+  {
+    quote:
+      "Setting up custom pipelines per role took minutes, and the Kanban board keeps our whole hiring team on the same page. Time to hire dropped noticeably.",
+    name: "Sofia Reyes",
+    role: "People Operations Lead",
+    company: "Lumen Systems",
+    initials: "SR",
   },
 ];
 
@@ -119,6 +147,7 @@ export default function Landing() {
           <Logo />
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
             <a href="#features" className="hover:text-foreground transition-colors">Features</a>
+            <a href="#testimonials" className="hover:text-foreground transition-colors">Customers</a>
             <a href="#about" className="hover:text-foreground transition-colors">About</a>
             <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
             <a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a>
@@ -197,6 +226,37 @@ export default function Landing() {
                 <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{feature.body}</p>
               </Card>
             ))}
+          </div>
+        </section>
+
+        {/* Testimonials */}
+        <section id="testimonials">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-20 sm:py-28">
+            <div className="max-w-2xl mx-auto text-center">
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Loved by recruiting teams</h2>
+              <p className="mt-4 text-muted-foreground text-lg">
+                See why talent leaders choose TalentFlow to run their hiring.
+              </p>
+            </div>
+            <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-6">
+              {testimonials.map((testimonial) => (
+                <Card key={testimonial.name} className="p-6 flex flex-col h-full">
+                  <Quote className="w-8 h-8 text-primary/30" />
+                  <p className="mt-4 text-sm leading-relaxed flex-1">{testimonial.quote}</p>
+                  <div className="mt-6 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-semibold shrink-0">
+                      {testimonial.initials}
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold">{testimonial.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {testimonial.role}, {testimonial.company}
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -341,6 +401,7 @@ export default function Landing() {
           <Logo />
           <nav className="flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground">
             <a href="#features" className="hover:text-foreground transition-colors">Features</a>
+            <a href="#testimonials" className="hover:text-foreground transition-colors">Customers</a>
             <a href="#about" className="hover:text-foreground transition-colors">About</a>
             <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
             <a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a>

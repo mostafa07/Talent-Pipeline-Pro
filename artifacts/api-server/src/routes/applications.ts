@@ -15,7 +15,14 @@ import {
 } from "@workspace/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
-import { jsonCompletion, clampScore, asStringArray, AiError } from "../lib/ai";
+import {
+  jsonCompletion,
+  clampScore,
+  asStringArray,
+  AiError,
+  aiUnavailableMessage,
+  aiErrorStatus,
+} from "../lib/ai";
 import type { AiBreakdown } from "@workspace/db";
 import {
   ListJobApplicationsParams,
@@ -496,7 +503,9 @@ router.post("/applications/:applicationId/analyze", async (req, res) => {
             : "unlikely";
   } catch (err) {
     req.log.error({ err }, "AI analysis failed");
-    res.status(502).json({ error: "AI analysis is temporarily unavailable" });
+    res
+      .status(aiErrorStatus(err))
+      .json({ error: aiUnavailableMessage("AI analysis", err) });
     return;
   }
 
@@ -564,7 +573,9 @@ router.post("/applications/:applicationId/draft-email", async (req, res) => {
     draft = { subject, body: emailBody };
   } catch (err) {
     req.log.error({ err }, "AI email draft failed");
-    res.status(502).json({ error: "AI drafting is temporarily unavailable" });
+    res
+      .status(aiErrorStatus(err))
+      .json({ error: aiUnavailableMessage("AI email drafting", err) });
     return;
   }
 
@@ -660,7 +671,9 @@ router.post("/applications/:applicationId/feedback-summary", async (req, res) =>
     };
   } catch (err) {
     req.log.error({ err }, "AI feedback summary failed");
-    res.status(502).json({ error: "AI summarization is temporarily unavailable" });
+    res
+      .status(aiErrorStatus(err))
+      .json({ error: aiUnavailableMessage("AI feedback summary", err) });
     return;
   }
 

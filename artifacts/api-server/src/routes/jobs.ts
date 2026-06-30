@@ -43,9 +43,23 @@ import {
   requireMember,
   requireUserId,
 } from "../lib/ats";
-import { jsonCompletion, clampScore, AiError } from "../lib/ai";
+import {
+  jsonCompletion,
+  clampScore,
+  aiUnavailableMessage,
+  aiErrorStatus,
+  chunk,
+  mapSettledWithConcurrency,
+} from "../lib/ai";
 
 const router: IRouter = Router();
+
+// Batch AI ranking: process applicants/candidates in small chunks with bounded
+// concurrency so large jobs stay responsive and one failed chunk degrades to
+// partial results instead of failing the whole request.
+const AI_RANKING_CHUNK_SIZE = 10;
+const AI_RANKING_CONCURRENCY = 3;
+const AI_RECOMMENDATION_LIMIT = 10;
 
 // Postgres unique_violation. Raised when two stages on the same job would share
 // a position, enforced by the stages_job_id_position_unique index.
@@ -545,44 +559,75 @@ router.post("/jobs/:jobId/recommended-candidates", async (req, res) => {
   }
 
   const resumeMap = await latestResumeByCandidate(pool.map((c) => c.id));
-  const profiles = pool
-    .map((c) => candidateProfileText(c, resumeMap.get(c.id) ?? null))
-    .join("\n\n---\n\n");
 
-  let ranked: { candidateId: number; score: number; reason: string }[];
-  try {
-    const parsed = await jsonCompletion<{
-      candidates?: { candidateId?: number; score?: number; reason?: string }[];
-    }>(
-      'You are an expert technical recruiter sourcing from a past-applicant pool. Given a job and a list of candidates, return the strongest matches. Respond ONLY with a compact JSON object (no markdown fences) of the form {"candidates": [{"candidateId": <id>, "score": <integer 0-100 fit>, "reason": "<one-sentence rationale>"}]}. Include only genuinely relevant candidates, ranked best first, at most 10. Always provide a non-empty reason for each.',
-      `JOB:\n${jobProfileText(job)}\n\nCANDIDATES:\n${profiles}`,
-    );
-    const list = Array.isArray(parsed.candidates) ? parsed.candidates : [];
-    const validIds = new Set(pool.map((c) => c.id));
-    ranked = list
-      .filter(
-        (r) =>
-          typeof r.candidateId === "number" &&
-          validIds.has(r.candidateId) &&
-          typeof r.reason === "string" &&
-          r.reason.trim().length > 0,
-      )
-      .map((r) => ({
-        candidateId: r.candidateId as number,
-        score: clampScore(r.score, 0),
-        reason: (r.reason as string).trim(),
-      }));
-    if (ranked.length === 0) {
-      throw new AiError("AI returned no usable recommendations");
+  // Rank the candidate pool in chunks so a single slow/failed model call only
+  // costs us that chunk's results rather than the whole request. Each chunk's
+  // scores are absolute fit (0-100), so partial results merge and sort cleanly.
+  const validIds = new Set(pool.map((c) => c.id));
+  const groups = chunk(pool, AI_RANKING_CHUNK_SIZE);
+  const settled = await mapSettledWithConcurrency(
+    groups,
+    AI_RANKING_CONCURRENCY,
+    async (group) => {
+      const profiles = group
+        .map((c) => candidateProfileText(c, resumeMap.get(c.id) ?? null))
+        .join("\n\n---\n\n");
+      const parsed = await jsonCompletion<{
+        candidates?: { candidateId?: number; score?: number; reason?: string }[];
+      }>(
+        'You are an expert technical recruiter sourcing from a past-applicant pool. Given a job and a list of candidates, return the strongest matches. Respond ONLY with a compact JSON object (no markdown fences) of the form {"candidates": [{"candidateId": <id>, "score": <integer 0-100 fit>, "reason": "<one-sentence rationale>"}]}. Include only genuinely relevant candidates, ranked best first. Always provide a non-empty reason for each.',
+        `JOB:\n${jobProfileText(job)}\n\nCANDIDATES:\n${profiles}`,
+      );
+      const list = Array.isArray(parsed.candidates) ? parsed.candidates : [];
+      return list
+        .filter(
+          (r) =>
+            typeof r.candidateId === "number" &&
+            validIds.has(r.candidateId) &&
+            typeof r.reason === "string" &&
+            r.reason.trim().length > 0,
+        )
+        .map((r) => ({
+          candidateId: r.candidateId as number,
+          score: clampScore(r.score, 0),
+          reason: (r.reason as string).trim(),
+        }));
+    },
+  );
+
+  const ranked: { candidateId: number; score: number; reason: string }[] = [];
+  let failures = 0;
+  let lastError: unknown;
+  for (const outcome of settled) {
+    if (outcome.status === "fulfilled") {
+      ranked.push(...outcome.value);
+    } else {
+      failures++;
+      lastError = outcome.reason;
     }
-  } catch (err) {
-    req.log.error({ err }, "AI recommendation failed");
-    res.status(502).json({ error: "AI recommendations are temporarily unavailable" });
-    return;
   }
 
+  // Only fail outright when every chunk failed; otherwise serve what we have.
+  if (ranked.length === 0) {
+    req.log.error({ err: lastError }, "AI recommendation failed");
+    res
+      .status(aiErrorStatus(lastError))
+      .json({ error: aiUnavailableMessage("AI recommendations", lastError) });
+    return;
+  }
+  if (failures > 0) {
+    req.log.warn(
+      { failures, total: groups.length, err: lastError },
+      "AI recommendation partially failed; returning partial results",
+    );
+  }
+
+  // Best score wins; cap the merged list to the strongest matches overall.
+  ranked.sort((a, b) => b.score - a.score);
+  const topRanked = ranked.slice(0, AI_RECOMMENDATION_LIMIT);
+
   const byId = new Map(pool.map((c) => [c.id, c]));
-  const result = ranked
+  const result = topRanked
     .map((r) => {
       const candidate = byId.get(r.candidateId);
       if (!candidate) return null;
@@ -630,51 +675,80 @@ router.post("/jobs/:jobId/leaderboard", async (req, res) => {
   const resumeMap = await latestResumeByCandidate(
     rows.map((r) => r.candidate.id),
   );
-  const profiles = rows
-    .map(
-      (r) =>
-        `Application #${r.app.id}\n${candidateProfileText(
-          r.candidate,
-          resumeMap.get(r.candidate.id) ?? null,
-        )}`,
-    )
-    .join("\n\n---\n\n");
 
-  let ranked: { applicationId: number; score: number; rationale: string }[];
-  try {
-    const parsed = await jsonCompletion<{
-      entries?: {
-        applicationId?: number;
-        score?: number;
-        rationale?: string;
-      }[];
-    }>(
-      'You are an expert technical recruiter ranking applicants for a role. Respond ONLY with a compact JSON object (no markdown fences) of the form {"entries": [{"applicationId": <id>, "score": <integer 0-100 fit>, "rationale": "<one-line rationale>"}]}. Rank every application provided, best first. Always provide a non-empty rationale.',
-      `JOB:\n${jobProfileText(job)}\n\nAPPLICANTS:\n${profiles}`,
-    );
-    const list = Array.isArray(parsed.entries) ? parsed.entries : [];
-    const validIds = new Set(rows.map((r) => r.app.id));
-    ranked = list
-      .filter(
-        (e) =>
-          typeof e.applicationId === "number" &&
-          validIds.has(e.applicationId) &&
-          typeof e.rationale === "string" &&
-          e.rationale.trim().length > 0,
-      )
-      .map((e) => ({
-        applicationId: e.applicationId as number,
-        score: clampScore(e.score, 0),
-        rationale: (e.rationale as string).trim(),
-      }));
-    if (ranked.length === 0) {
-      throw new AiError("AI returned no usable rankings");
+  // Rank applicants in chunks with bounded concurrency. Scores are absolute fit
+  // (0-100) per applicant, so chunk results merge and re-sort into one board;
+  // a slow/failed chunk only drops its own applicants, not the whole board.
+  const validIds = new Set(rows.map((r) => r.app.id));
+  const groups = chunk(rows, AI_RANKING_CHUNK_SIZE);
+  const settled = await mapSettledWithConcurrency(
+    groups,
+    AI_RANKING_CONCURRENCY,
+    async (group) => {
+      const profiles = group
+        .map(
+          (r) =>
+            `Application #${r.app.id}\n${candidateProfileText(
+              r.candidate,
+              resumeMap.get(r.candidate.id) ?? null,
+            )}`,
+        )
+        .join("\n\n---\n\n");
+      const parsed = await jsonCompletion<{
+        entries?: {
+          applicationId?: number;
+          score?: number;
+          rationale?: string;
+        }[];
+      }>(
+        'You are an expert technical recruiter ranking applicants for a role. Respond ONLY with a compact JSON object (no markdown fences) of the form {"entries": [{"applicationId": <id>, "score": <integer 0-100 fit>, "rationale": "<one-line rationale>"}]}. Rank every application provided, best first. Always provide a non-empty rationale.',
+        `JOB:\n${jobProfileText(job)}\n\nAPPLICANTS:\n${profiles}`,
+      );
+      const list = Array.isArray(parsed.entries) ? parsed.entries : [];
+      return list
+        .filter(
+          (e) =>
+            typeof e.applicationId === "number" &&
+            validIds.has(e.applicationId) &&
+            typeof e.rationale === "string" &&
+            e.rationale.trim().length > 0,
+        )
+        .map((e) => ({
+          applicationId: e.applicationId as number,
+          score: clampScore(e.score, 0),
+          rationale: (e.rationale as string).trim(),
+        }));
+    },
+  );
+
+  const ranked: { applicationId: number; score: number; rationale: string }[] = [];
+  let failures = 0;
+  let lastError: unknown;
+  for (const outcome of settled) {
+    if (outcome.status === "fulfilled") {
+      ranked.push(...outcome.value);
+    } else {
+      failures++;
+      lastError = outcome.reason;
     }
-  } catch (err) {
-    req.log.error({ err }, "AI leaderboard failed");
-    res.status(502).json({ error: "AI leaderboard is temporarily unavailable" });
+  }
+
+  // Only fail outright when every chunk failed; otherwise serve what we have.
+  if (ranked.length === 0) {
+    req.log.error({ err: lastError }, "AI leaderboard failed");
+    res
+      .status(aiErrorStatus(lastError))
+      .json({ error: aiUnavailableMessage("AI leaderboard", lastError) });
     return;
   }
+  if (failures > 0) {
+    req.log.warn(
+      { failures, total: groups.length, err: lastError },
+      "AI leaderboard partially failed; returning partial results",
+    );
+  }
+
+  ranked.sort((a, b) => b.score - a.score);
 
   const byAppId = new Map(rows.map((r) => [r.app.id, r]));
   const result = ranked

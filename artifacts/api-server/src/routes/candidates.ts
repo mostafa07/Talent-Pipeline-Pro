@@ -47,7 +47,12 @@ import {
 } from "../lib/ats";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { extractResumeText } from "../lib/resumeText";
-import { jsonCompletion, asStringArray, AiError } from "../lib/ai";
+import {
+  jsonCompletion,
+  asStringArray,
+  aiUnavailableMessage,
+  aiErrorStatus,
+} from "../lib/ai";
 import type { ParsedResume } from "@workspace/db";
 
 const objectStorageService = new ObjectStorageService();
@@ -556,7 +561,9 @@ router.post(
       parsed = await parseResumeContent(resume.content);
     } catch (err) {
       req.log.error({ err }, "Resume parse failed");
-      res.status(502).json({ error: "AI resume parsing is temporarily unavailable" });
+      res
+        .status(aiErrorStatus(err))
+        .json({ error: aiUnavailableMessage("AI resume parsing", err) });
       return;
     }
 

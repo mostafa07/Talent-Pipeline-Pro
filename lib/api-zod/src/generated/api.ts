@@ -721,17 +721,19 @@ export const CreateResumeResponse = zod.object({
  * @summary Request a presigned URL for file upload
  */
 
+export const requestUploadUrlBodySizeMax = 10485760;
 
 
 
 
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1).describe('Original file name.'),
-  "size": zod.number().min(1).describe('File size in bytes.'),
-  "contentType": zod.string().min(1).describe('MIME type of the file (e.g. `application\/pdf`).')
+  "size": zod.number().min(1).max(requestUploadUrlBodySizeMax).describe('File size in bytes. Capped at 10 MB.'),
+  "contentType": zod.string().min(1).describe('MIME type of the file (e.g. `application\/pdf`). Only resume-appropriate types are accepted: PDF, DOCX, and plain text (TXT\/Markdown).')
 })
 
 
+export const requestUploadUrlResponseMetadataSizeMax = 10485760;
 
 
 
@@ -741,8 +743,8 @@ export const RequestUploadUrlResponse = zod.object({
   "objectPath": zod.string().describe('Normalized object path (e.g. `\/objects\/uploads\/uuid`). Store this in your database.'),
   "metadata": zod.object({
   "name": zod.string().min(1).describe('Original file name.'),
-  "size": zod.number().min(1).describe('File size in bytes.'),
-  "contentType": zod.string().min(1).describe('MIME type of the file (e.g. `application\/pdf`).')
+  "size": zod.number().min(1).max(requestUploadUrlResponseMetadataSizeMax).describe('File size in bytes. Capped at 10 MB.'),
+  "contentType": zod.string().min(1).describe('MIME type of the file (e.g. `application\/pdf`). Only resume-appropriate types are accepted: PDF, DOCX, and plain text (TXT\/Markdown).')
 }).optional()
 })
 

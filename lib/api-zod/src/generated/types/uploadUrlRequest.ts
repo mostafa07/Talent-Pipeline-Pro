@@ -13,12 +13,13 @@ export interface UploadUrlRequest {
      */
   name: string;
   /**
-     * File size in bytes.
+     * File size in bytes. Capped at 10 MB.
      * @minimum 1
+     * @maximum 10485760
      */
   size: number;
   /**
-     * MIME type of the file (e.g. `application/pdf`).
+     * MIME type of the file (e.g. `application/pdf`). Only resume-appropriate types are accepted: PDF, DOCX, and plain text (TXT/Markdown).
      * @minLength 1
      */
   contentType: string;

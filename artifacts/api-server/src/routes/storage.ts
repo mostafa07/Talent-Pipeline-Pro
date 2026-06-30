@@ -6,6 +6,12 @@ import {
 } from "@workspace/api-zod";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { ObjectPermission } from "../lib/objectAcl";
+import {
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_LABEL,
+  ALLOWED_TYPES_LABEL,
+  isAllowedUploadType,
+} from "../lib/uploadValidation";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -20,13 +26,34 @@ const objectStorageService = new ObjectStorageService();
 router.post("/storage/uploads/request-url", async (req: Request, res: Response) => {
   const parsed = RequestUploadUrlBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Missing or invalid required fields" });
+    const tooLarge = parsed.error.issues.some(
+      (issue) => issue.path[0] === "size" && "maximum" in issue,
+    );
+    res.status(400).json({
+      error: tooLarge
+        ? `File is too large. The maximum upload size is ${MAX_UPLOAD_LABEL}.`
+        : "Missing or invalid required fields",
+    });
+    return;
+  }
+
+  const { name, size, contentType } = parsed.data;
+
+  if (size > MAX_UPLOAD_BYTES) {
+    res.status(400).json({
+      error: `File is too large. The maximum upload size is ${MAX_UPLOAD_LABEL}.`,
+    });
+    return;
+  }
+
+  if (!isAllowedUploadType(name, contentType)) {
+    res.status(400).json({
+      error: `Unsupported file type. Please upload a ${ALLOWED_TYPES_LABEL} file.`,
+    });
     return;
   }
 
   try {
-    const { name, size, contentType } = parsed.data;
-
     const uploadURL = await objectStorageService.getObjectEntityUploadURL();
     const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
 

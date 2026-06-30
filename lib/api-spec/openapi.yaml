@@ -1654,11 +1654,14 @@ components:
         size:
           type: integer
           minimum: 1
-          description: File size in bytes.
+          maximum: 10485760
+          description: File size in bytes. Capped at 10 MB.
         contentType:
           type: string
           minLength: 1
-          description: MIME type of the file (e.g. `application/pdf`).
+          description: >-
+            MIME type of the file (e.g. `application/pdf`). Only resume-appropriate
+            types are accepted: PDF, DOCX, and plain text (TXT/Markdown).
     UploadUrlResponse:
       type: object
       required: [uploadURL, objectPath]

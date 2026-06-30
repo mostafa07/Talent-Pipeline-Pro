@@ -39,6 +39,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
+import {
+  validateUploadFile,
+  MAX_UPLOAD_LABEL,
+  ALLOWED_TYPES_LABEL,
+} from "@/lib/uploadValidation";
 
 export default function CandidateDetail() {
   const { id: idStr } = useParams();
@@ -226,9 +231,29 @@ export default function CandidateDetail() {
     );
   };
 
+  const selectResumeFile = (file: File | null) => {
+    if (!file) {
+      setResumeFile(null);
+      return;
+    }
+    const error = validateUploadFile(file);
+    if (error) {
+      toast({ title: error, variant: "destructive" });
+      setResumeFile(null);
+      return;
+    }
+    setResumeFile(file);
+  };
+
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resumeFile) return;
+
+    const error = validateUploadFile(resumeFile);
+    if (error) {
+      toast({ title: error, variant: "destructive" });
+      return;
+    }
 
     const uploaded = await uploadFile(resumeFile);
     if (!uploaded) {
@@ -746,15 +771,19 @@ export default function CandidateDetail() {
               <input
                 id="resume-file"
                 type="file"
-                accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                accept=".pdf,.docx,.txt,.md,.markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
                 className="sr-only"
-                onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  selectResumeFile(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                }}
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              The file is stored securely and its text is extracted automatically
-              for AI analysis. A new version is created each time you upload a
-              document for this candidate.
+              Accepted formats: {ALLOWED_TYPES_LABEL}. Maximum size{" "}
+              {MAX_UPLOAD_LABEL}. The file is stored securely and its text is
+              extracted automatically for AI analysis. A new version is created
+              each time you upload a document for this candidate.
             </p>
             <DialogFooter>
               <button

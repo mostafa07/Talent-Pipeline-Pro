@@ -98,11 +98,23 @@ export default function Candidates() {
           setOpen(false);
           toast({ title: "Candidate added." });
         },
-        onError: () =>
+        onError: (error) => {
+          const apiError = error as { status?: number; data?: { error?: string } };
+          if (apiError?.status === 409) {
+            toast({
+              title: "Duplicate candidate",
+              description:
+                apiError.data?.error ??
+                "A candidate with this email already exists in this workspace.",
+              variant: "destructive",
+            });
+            return;
+          }
           toast({
             title: "Failed to add candidate.",
             variant: "destructive",
-          }),
+          });
+        },
       },
     );
   };

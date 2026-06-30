@@ -544,6 +544,13 @@ export const UpdateCandidateResponse = zod.object({
 })
 
 
+export const DeleteCandidateParams = zod.object({
+  "candidateId": zod.coerce.number()
+})
+
+export const DeleteCandidateResponse = zod.void()
+
+
 export const ListResumesParams = zod.object({
   "candidateId": zod.coerce.number()
 })

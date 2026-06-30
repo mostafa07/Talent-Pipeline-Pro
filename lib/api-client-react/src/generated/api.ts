@@ -1758,7 +1758,7 @@ export const createCandidate = async (candidateInput: CandidateInput, options?: 
 
 
 
-export const getCreateCandidateMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateCandidateMutationOptions = <TError = ErrorType<Error>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCandidate>>, TError,{data: BodyType<CandidateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createCandidate>>, TError,{data: BodyType<CandidateInput>}, TContext> => {
 
@@ -1787,9 +1787,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof createCandidate>>>
     export type CreateCandidateMutationBody = BodyType<CandidateInput>
-    export type CreateCandidateMutationError = ErrorType<unknown>
+    export type CreateCandidateMutationError = ErrorType<Error>
 
-    export const useCreateCandidate = <TError = ErrorType<unknown>,
+    export const useCreateCandidate = <TError = ErrorType<Error>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCandidate>>, TError,{data: BodyType<CandidateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createCandidate>>,
@@ -1934,6 +1934,70 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateCandidateMutationOptions(options));
+    }
+
+export const getDeleteCandidateUrl = (candidateId: number,) => {
+
+
+
+
+  return `/api/candidates/${candidateId}`
+}
+
+export const deleteCandidate = async (candidateId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteCandidateUrl(candidateId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteCandidateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCandidate>>, TError,{candidateId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCandidate>>, TError,{candidateId: number}, TContext> => {
+
+const mutationKey = ['deleteCandidate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCandidate>>, {candidateId: number}> = (props) => {
+          const {candidateId} = props ?? {};
+
+          return  deleteCandidate(candidateId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCandidateMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCandidate>>>
+
+    export type DeleteCandidateMutationError = ErrorType<unknown>
+
+    export const useDeleteCandidate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCandidate>>, TError,{candidateId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCandidate>>,
+        TError,
+        {candidateId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteCandidateMutationOptions(options));
     }
 
 export const getListResumesUrl = (candidateId: number,) => {

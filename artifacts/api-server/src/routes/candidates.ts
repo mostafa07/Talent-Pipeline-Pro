@@ -17,6 +17,7 @@ import {
   UpdateCandidateParams,
   UpdateCandidateBody,
   UpdateCandidateResponse,
+  DeleteCandidateParams,
   ListResumesParams,
   ListResumesResponse,
   CreateResumeParams,
@@ -91,6 +92,25 @@ router.post("/candidates", async (req, res) => {
   const body = CreateCandidateBody.parse(req.body);
   const member = await requireMember(req, res, body.companyId);
   if (!member) return;
+
+  if (body.email) {
+    const [existing] = await db
+      .select({ id: candidatesTable.id })
+      .from(candidatesTable)
+      .where(
+        and(
+          eq(candidatesTable.companyId, body.companyId),
+          ilike(candidatesTable.email, body.email),
+        ),
+      )
+      .limit(1);
+    if (existing) {
+      res.status(409).json({
+        error: `A candidate with the email "${body.email}" already exists in this workspace.`,
+      });
+      return;
+    }
+  }
 
   const [candidate] = await db
     .insert(candidatesTable)
@@ -197,6 +217,16 @@ router.patch("/candidates/:candidateId", async (req, res) => {
     .returning();
 
   res.json(UpdateCandidateResponse.parse(serializeCandidate(candidate)));
+});
+
+router.delete("/candidates/:candidateId", async (req, res) => {
+  const { candidateId } = DeleteCandidateParams.parse(req.params);
+  const companyId = await companyIdForCandidate(candidateId);
+  const member = await requireMember(req, res, companyId);
+  if (!member) return;
+
+  await db.delete(candidatesTable).where(eq(candidatesTable.id, candidateId));
+  res.status(204).end();
 });
 
 router.get("/candidates/:candidateId/resumes", async (req, res) => {

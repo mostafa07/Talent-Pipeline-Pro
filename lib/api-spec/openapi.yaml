@@ -450,6 +450,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Candidate"
+        "409":
+          description: A candidate with this email already exists in the company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /candidates/{candidateId}:
     get:
       operationId: getCandidate
@@ -487,6 +493,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Candidate"
+    delete:
+      operationId: deleteCandidate
+      tags: [candidates]
+      parameters:
+        - $ref: "#/components/parameters/CandidateId"
+      responses:
+        "204":
+          description: Deleted
 
   /candidates/{candidateId}/resumes:
     get:

@@ -1,12 +1,25 @@
 import React, { useState } from "react";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import {
   useGetCandidate,
   getGetCandidateQueryKey,
+  getListCandidatesQueryKey,
   useUpdateCandidate,
   useCreateResume,
+  useDeleteCandidate,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
+import { Trash2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MapPin, Briefcase, Mail, Phone, Linkedin, Calendar, Download } from "lucide-react";
@@ -36,9 +49,12 @@ export default function CandidateDetail() {
 
   const updateCandidate = useUpdateCandidate();
   const createResume = useCreateResume();
+  const deleteCandidate = useDeleteCandidate();
+  const [, navigate] = useLocation();
 
   const [editOpen, setEditOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     firstName: "",
     lastName: "",
@@ -97,6 +113,31 @@ export default function CandidateDetail() {
         },
         onError: () =>
           toast({ title: "Failed to update profile.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleDelete = () => {
+    deleteCandidate.mutate(
+      { candidateId: id },
+      {
+        onSuccess: () => {
+          if (candidate) {
+            queryClient.invalidateQueries({
+              queryKey: getListCandidatesQueryKey({
+                companyId: candidate.companyId,
+              }),
+            });
+          }
+          setDeleteOpen(false);
+          toast({ title: "Candidate deleted." });
+          navigate("/candidates");
+        },
+        onError: () =>
+          toast({
+            title: "Failed to delete candidate.",
+            variant: "destructive",
+          }),
       },
     );
   };
@@ -191,12 +232,20 @@ export default function CandidateDetail() {
             </div>
           </div>
         </div>
-        <button
-          onClick={openEdit}
-          className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
-        >
-          Edit Profile
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={openEdit}
+            className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
+          >
+            Edit Profile
+          </button>
+          <button
+            onClick={() => setDeleteOpen(true)}
+            className="px-3 py-2 border border-destructive/30 text-destructive rounded-md text-sm font-medium hover:bg-destructive/10 flex items-center gap-1.5"
+          >
+            <Trash2 className="w-4 h-4" /> Delete
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -343,6 +392,39 @@ export default function CandidateDetail() {
           </Card>
         </div>
       </div>
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {candidate.firstName} {candidate.lastName}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the candidate and everything linked to
+              them
+              {candidate.applications?.length
+                ? `, including ${candidate.applications.length} application${
+                    candidate.applications.length === 1 ? "" : "s"
+                  } and any notes, interviews, feedback, and documents`
+                : ", including any documents"}
+              . This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
+              disabled={deleteCandidate.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteCandidate.isPending ? "Deleting..." : "Delete Candidate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>

@@ -5,11 +5,13 @@ import {
   getListCandidateResumesQueryKey,
   useUploadCandidateResume,
 } from "@workspace/api-client-react";
+import type { Resume } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
-import { FileText } from "lucide-react";
+import { FileText, Eye } from "lucide-react";
+import { ResumeViewer } from "@/components/resume-viewer";
 
 export default function CandidateResume() {
   const queryClient = useQueryClient();
@@ -23,6 +25,8 @@ export default function CandidateResume() {
   const [fileName, setFileName] = useState("");
   const [content, setContent] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerResume, setViewerResume] = useState<Resume | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,12 +132,30 @@ export default function CandidateResume() {
                       Version {resume.version} · {new Date(resume.createdAt).toLocaleDateString()}
                     </div>
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => {
+                      setViewerResume(resume);
+                      setViewerOpen(true);
+                    }}
+                  >
+                    <Eye className="w-4 h-4 mr-1.5" />
+                    View
+                  </Button>
                 </div>
               ))}
             </div>
           )}
         </CardContent>
       </Card>
+      <ResumeViewer
+        resume={viewerResume}
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+      />
     </PageTransition>
   );
 }

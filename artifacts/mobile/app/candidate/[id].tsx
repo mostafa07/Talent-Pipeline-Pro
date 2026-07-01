@@ -27,6 +27,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { ResumeViewer } from "@/components/ResumeViewer";
 import {
   Avatar,
   Badge,
@@ -52,6 +53,7 @@ export default function CandidateDetailScreen() {
   const { data: candidate, isLoading, isError, refetch } = useGetCandidate(candidateId);
   const [editOpen, setEditOpen] = useState(false);
   const [docOpen, setDocOpen] = useState(false);
+  const [viewerResume, setViewerResume] = useState<Resume | null>(null);
   const updateCandidate = useUpdateCandidate();
   const createResume = useCreateResume();
   const parseResume = useParseResume();
@@ -60,7 +62,7 @@ export default function CandidateDetailScreen() {
     qc.invalidateQueries({ queryKey: getGetCandidateQueryKey(candidateId) });
   }
 
-  function openResume(fileUrl: string) {
+  function openResumeExternally(fileUrl: string) {
     const url = fileUrl.startsWith("/objects/") ? `${getApiBaseUrl()}/api/storage${fileUrl}` : fileUrl;
     Linking.openURL(url);
   }
@@ -199,7 +201,11 @@ export default function CandidateDetailScreen() {
               const isParsing = parseResume.isPending && parseResume.variables?.resumeId === r.id;
               return (
                 <Card key={r.id}>
-                  <View style={styles.appRow}>
+                  <Pressable
+                    style={styles.appRow}
+                    onPress={() => setViewerResume(r)}
+                    testID={`resume-view-${r.id}`}
+                  >
                     <View style={[styles.fileIcon, { backgroundColor: colors.secondary, borderRadius: colors.radius }]}>
                       <Feather name="file-text" size={18} color={colors.mutedForeground} />
                     </View>
@@ -211,16 +217,20 @@ export default function CandidateDetailScreen() {
                         Version {r.version} · {formatDate(r.createdAt)}
                       </Text>
                     </View>
+                    <Feather name="eye" size={18} color={colors.mutedForeground} />
                     {r.fileUrl ? (
                       <Pressable
-                        onPress={() => openResume(r.fileUrl!)}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          openResumeExternally(r.fileUrl!);
+                        }}
                         hitSlop={10}
                         testID={`resume-download-${r.id}`}
                       >
                         <Feather name="download" size={18} color={colors.mutedForeground} />
                       </Pressable>
                     ) : null}
-                  </View>
+                  </Pressable>
 
                   {hasParsed ? (
                     <View style={[styles.parsedBox, { borderTopColor: colors.border }]}>
@@ -276,6 +286,12 @@ export default function CandidateDetailScreen() {
           )}
         </View>
       </ScrollView>
+
+      <ResumeViewer
+        resume={viewerResume}
+        visible={viewerResume != null}
+        onClose={() => setViewerResume(null)}
+      />
 
       <EditProfileModal
         visible={editOpen}

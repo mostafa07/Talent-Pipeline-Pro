@@ -17,3 +17,8 @@ The demo company is a single shared workspace open to every logged-in user, iden
 **How to apply:** Any new protected route already goes through `requireMember`, so it works automatically. When adding company-level mutations (delete, plan change, ownership), guard them against `isDemoCompany(companyId)`.
 
 The seed (`scripts/src/seed.ts`) is de-personalized: it creates the flagged PRO demo with synthetic `demo-teammate-*` users (persisted, upserted, never deleted) for the roster and authorship, and is idempotent (wipes prior demo by flag or legacy name, then rebuilds). It does not require or attach to a real logged-in user.
+
+**Seed enrichment invariants (must stay consistent):**
+- Custom job pipelines (`customStages`) MUST keep stage names `Hired`, `Rejected`, and `Offer` — the application status + status-change-email logic keys off those exact names, not `isFinal`/position. A custom pipeline that renames them silently breaks hired/rejected status and the offer/final emails.
+- Archived candidates (`archived: true` in the seed) are excluded from job pools via `activeCandidates`; only they carry `archivedAt`. Their emails stay set so the re-add-collision flow is exercisable.
+- Within-stage `position` is assigned from a per-`stageId` counter so Kanban cards don't all stack at 0. `poolSize = stages.length + 2` guarantees every stage gets at least one card.

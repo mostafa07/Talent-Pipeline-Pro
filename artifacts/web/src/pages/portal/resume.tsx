@@ -8,7 +8,12 @@ import {
 import type { Resume } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { PageHeader } from "@/components/page-header";
 import { PageTransition } from "@/lib/motion";
 import { FileText, Eye } from "lucide-react";
 import { ResumeViewer } from "@/components/resume-viewer";
@@ -58,12 +63,11 @@ export default function CandidateResume() {
 
   return (
     <PageTransition className="p-8 max-w-3xl mx-auto space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Resume</h1>
-        <p className="text-muted-foreground mt-1">
-          Upload new versions of your resume. Hiring teams see the latest version.
-        </p>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title="Resume"
+        description="Upload new versions of your resume. Hiring teams see the latest version."
+      />
 
       <Card>
         <CardHeader>
@@ -74,22 +78,23 @@ export default function CandidateResume() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">File name</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="resume-file-name">File name</Label>
+              <Input
+                id="resume-file-name"
                 type="text"
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
-                className="w-full p-2 border rounded-md bg-background"
                 placeholder="jane-doe-resume.pdf"
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Resume content</label>
-              <textarea
+            <div className="space-y-1.5">
+              <Label htmlFor="resume-content">Resume content</Label>
+              <Textarea
+                id="resume-content"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                className="w-full p-2 border rounded-md bg-background min-h-[160px]"
+                className="min-h-[160px]"
                 placeholder="Paste your resume text here..."
               />
             </div>
@@ -97,7 +102,7 @@ export default function CandidateResume() {
             {error && <p className="text-sm text-destructive">{error}</p>}
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={upload.isPending}>
+              <Button type="submit" isLoading={upload.isPending}>
                 {upload.isPending ? "Uploading..." : "Upload resume"}
               </Button>
             </div>
@@ -114,7 +119,7 @@ export default function CandidateResume() {
           {isLoading ? (
             <div className="space-y-3">
               {[0, 1].map((i) => (
-                <div key={i} className="h-16 bg-muted rounded-lg animate-pulse" />
+                <Skeleton key={i} className="h-16 rounded-lg" />
               ))}
             </div>
           ) : !resumes || resumes.length === 0 ? (

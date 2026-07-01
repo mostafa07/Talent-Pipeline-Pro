@@ -72,6 +72,9 @@ import {
 } from "@/components/ui/empty";
 import { PageTransition, StaggerContainer, MotionItem } from "@/lib/motion";
 import { JobAiGenerate } from "@/components/job-ai-generate";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { StatusBadge, jobStatusTone } from "@/lib/status";
 
 const emptyForm = {
   title: "",
@@ -184,19 +187,9 @@ function JobCardBody({
         </div>
         <div className="flex flex-col items-end gap-2">
           {fields.status && (
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-medium capitalize
-              ${
-                job.status === "open"
-                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                  : job.status === "draft"
-                    ? "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
-                    : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-              }
-            `}
-            >
+            <StatusBadge tone={jobStatusTone(job.status)}>
               {job.status}
-            </span>
+            </StatusBadge>
           )}
           {fields.createdDate && (
             <span className="text-xs text-muted-foreground">
@@ -430,15 +423,15 @@ export default function Jobs() {
 
   return (
     <PageTransition className="p-8 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">Jobs</h1>
-        <button
-          onClick={() => setOpen(true)}
-          className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
-        >
-          <Plus className="w-4 h-4" /> Create Job
-        </button>
-      </div>
+      <PageHeader
+        title="Jobs"
+        description="Create and manage your open roles and pipelines."
+        actions={
+          <Button onClick={() => setOpen(true)}>
+            <Plus className="w-4 h-4" /> Create Job
+          </Button>
+        }
+      />
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="relative flex-1 max-w-md">
@@ -704,20 +697,16 @@ export default function Jobs() {
               />
             </div>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={createJob.isPending}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
-              >
+              </Button>
+              <Button type="submit" isLoading={createJob.isPending}>
                 {createJob.isPending ? "Creating..." : "Create Job"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
 import { Sparkles, MapPin, Building2, Linkedin } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -158,13 +159,9 @@ export function HeadHuntingDialog({
               />
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={search.isPending}
-            className="bg-primary text-primary-foreground px-5 py-2 rounded-md text-sm font-medium hover:opacity-90 disabled:opacity-50"
-          >
+          <Button type="submit" isLoading={search.isPending}>
             {search.isPending ? "Sourcing..." : "Source candidates"}
-          </button>
+          </Button>
         </form>
 
         {notConfigured && (
@@ -244,24 +241,24 @@ export function HeadHuntingDialog({
         )}
 
         <DialogFooter>
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => onOpenChange(false)}
-            className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
           >
             Close
-          </button>
+          </Button>
           {results.length > 0 && (
-            <button
+            <Button
               type="button"
               onClick={handleImport}
-              disabled={importMutation.isPending || selected.size === 0}
-              className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+              disabled={selected.size === 0}
+              isLoading={importMutation.isPending}
             >
               {importMutation.isPending
                 ? "Importing..."
                 : `Import ${selected.size} to pipeline`}
-            </button>
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>
@@ -290,20 +287,18 @@ export function HeadHuntingUpsell({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => onOpenChange(false)}
-            className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
           >
             Maybe later
-          </button>
-          <Link
-            href="/settings"
-            onClick={() => onOpenChange(false)}
-            className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium"
-          >
-            View plans
-          </Link>
+          </Button>
+          <Button asChild>
+            <Link href="/settings" onClick={() => onOpenChange(false)}>
+              View plans
+            </Link>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

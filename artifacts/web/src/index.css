@@ -39,6 +39,15 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-destructive-border: var(--destructive-border);
 
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+
+  --color-info: hsl(var(--info));
+  --color-info-foreground: hsl(var(--info-foreground));
+
   --color-sidebar: hsl(var(--sidebar));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
   --color-sidebar-border: hsl(var(--sidebar-border));
@@ -79,6 +88,12 @@
   --accent-foreground: 262 60% 30%;
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 98%;
+  --success: 142 68% 36%;
+  --success-foreground: 0 0% 100%;
+  --warning: 30 90% 40%;
+  --warning-foreground: 0 0% 100%;
+  --info: 217 83% 53%;
+  --info-foreground: 0 0% 100%;
   --border: 240 6% 90%;
   --input: 240 6% 90%;
   --ring: 262 83% 58%;
@@ -119,6 +134,12 @@
   --accent-foreground: 263 80% 88%;
   --destructive: 0 72% 58%;
   --destructive-foreground: 0 0% 98%;
+  --success: 142 60% 58%;
+  --success-foreground: 240 20% 8%;
+  --warning: 38 92% 62%;
+  --warning-foreground: 240 20% 8%;
+  --info: 213 90% 70%;
+  --info-foreground: 240 20% 8%;
   --border: 207 20% 24%;
   --input: 207 20% 27%;
   --ring: 263 87% 68%;

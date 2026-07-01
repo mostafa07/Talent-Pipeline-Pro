@@ -54,6 +54,12 @@ import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { JobAiGenerate } from "@/components/job-ai-generate";
+import { Button } from "@/components/ui/button";
+import {
+  StatusBadge,
+  jobStatusTone,
+  screeningTone,
+} from "@/lib/status";
 
 export default function JobDetail() {
   const { jobId: jobIdStr } = useParams();
@@ -467,45 +473,33 @@ export default function JobDetail() {
               </div>
             )}
             <div>{job.employmentType?.replace("_", " ")}</div>
-            <div className="text-xs bg-muted px-2 py-0.5 rounded text-foreground capitalize">
+            <StatusBadge tone={jobStatusTone(job.status)}>
               {job.status}
-            </div>
+            </StatusBadge>
           </div>
         </div>
         <div className="flex flex-col items-end gap-3">
           <div className="flex gap-2">
-            <button
-              onClick={handleLeaderboard}
-              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-2"
-            >
+            <Button variant="outline" onClick={handleLeaderboard}>
               <Trophy className="w-4 h-4" /> Leaderboard
-            </button>
-            <button
-              onClick={handleRecommend}
-              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-2"
-            >
+            </Button>
+            <Button variant="outline" onClick={handleRecommend}>
               <Sparkles className="w-4 h-4" /> Recommended
-            </button>
-            <button
-              onClick={openEdit}
-              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
-            >
+            </Button>
+            <Button variant="outline" onClick={openEdit}>
               Edit Job
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
               onClick={() =>
                 isPro ? setHeadHuntingOpen(true) : setUpsellOpen(true)
               }
-              className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-2"
             >
               <Sparkles className="w-4 h-4" /> Head Hunting AI
-            </button>
-            <button
-              onClick={() => setAddOpen(true)}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 flex items-center gap-2"
-            >
+            </Button>
+            <Button onClick={() => setAddOpen(true)}>
               <Plus className="w-4 h-4" /> Add Candidate
-            </button>
+            </Button>
           </div>
           <div className="flex items-center gap-1 rounded-md border p-0.5">
             {(["open", "draft", "closed"] as const).map((s) => (
@@ -608,20 +602,20 @@ export default function JobDetail() {
               </Select>
             </div>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setAddOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                disabled={createApplication.isPending || !selectedCandidate}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                disabled={!selectedCandidate}
+                isLoading={createApplication.isPending}
               >
                 {createApplication.isPending ? "Adding..." : "Add to Pipeline"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -742,20 +736,16 @@ export default function JobDetail() {
               />
             </div>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setEditOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={updateJob.isPending}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
-              >
+              </Button>
+              <Button type="submit" isLoading={updateJob.isPending}>
                 {updateJob.isPending ? "Saving..." : "Save Changes"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -855,13 +845,15 @@ export default function JobDetail() {
                     <div className="text-sm font-bold text-primary">
                       {rec.score}
                     </div>
-                    <button
+                    <Button
+                      variant="link"
+                      size="sm"
                       onClick={() => handleAddRecommended(rec.candidate.id)}
                       disabled={createApplication.isPending}
-                      className="flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                      className="h-auto p-0"
                     >
                       <UserPlus className="w-3.5 h-3.5" /> Add
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -878,18 +870,9 @@ export default function JobDetail() {
 }
 
 function ScreeningTag({ flag }: { flag: string }) {
-  const map: Record<string, string> = {
-    recommended: "bg-green-100 text-green-700 border-green-200",
-    review: "bg-amber-100 text-amber-800 border-amber-200",
-    unlikely: "bg-red-100 text-red-700 border-red-200",
-  };
   return (
-    <span
-      className={`px-1.5 py-0.5 rounded text-[10px] font-medium border capitalize ${
-        map[flag] ?? "bg-gray-100 text-gray-700 border-gray-200"
-      }`}
-    >
+    <StatusBadge tone={screeningTone(flag)} className="px-1.5 text-[10px]">
       {flag}
-    </span>
+    </StatusBadge>
   );
 }

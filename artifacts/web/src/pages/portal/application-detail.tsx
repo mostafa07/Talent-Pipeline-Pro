@@ -7,8 +7,9 @@ import {
   getListCandidateApplicationsQueryKey,
 } from "@workspace/api-client-react";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,13 +23,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
+import {
+  StatusBadge,
+  applicationStatusTone,
+  interviewStatusTone,
+} from "@/lib/status";
 import { ArrowLeft, Building2, MapPin, Calendar, Video } from "lucide-react";
-
-function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
-  if (status === "withdrawn") return "destructive";
-  if (status === "active") return "default";
-  return "secondary";
-}
 
 export default function CandidateApplicationDetail() {
   const [, params] = useRoute("/portal/applications/:id");
@@ -37,7 +37,12 @@ export default function CandidateApplicationDetail() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: app, isLoading, isError } = useGetCandidateApplication(id, {
+  const {
+    data: app,
+    isLoading,
+    isError,
+    refetch,
+  } = useGetCandidateApplication(id, {
     query: { enabled: !Number.isNaN(id), queryKey: getGetCandidateApplicationQueryKey(id) },
   });
 
@@ -60,7 +65,7 @@ export default function CandidateApplicationDetail() {
   if (isLoading) {
     return (
       <div className="p-8 max-w-3xl mx-auto">
-        <div className="h-64 bg-muted rounded-lg animate-pulse" />
+        <Skeleton className="h-64 rounded-lg" />
       </div>
     );
   }
@@ -71,10 +76,11 @@ export default function CandidateApplicationDetail() {
         <Link href="/portal" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-4 h-4" /> Back to applications
         </Link>
-        <Card className="p-12 text-center">
-          <h2 className="text-lg font-semibold">Application not found</h2>
-          <p className="text-muted-foreground mt-1">This application may no longer be available.</p>
-        </Card>
+        <ErrorState
+          title="Application not found"
+          description="This application may no longer be available."
+          onRetry={() => refetch()}
+        />
       </PageTransition>
     );
   }
@@ -108,9 +114,9 @@ export default function CandidateApplicationDetail() {
               )}
             </div>
           </div>
-          <Badge variant={statusVariant(app.status)} className="capitalize shrink-0">
+          <StatusBadge tone={applicationStatusTone(app.status)} className="shrink-0">
             {app.status}
-          </Badge>
+          </StatusBadge>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
@@ -185,9 +191,9 @@ export default function CandidateApplicationDetail() {
                       )}
                     </div>
                   </div>
-                  <Badge variant="secondary" className="capitalize shrink-0">
+                  <StatusBadge tone={interviewStatusTone(iv.status)} className="shrink-0">
                     {iv.status}
-                  </Badge>
+                  </StatusBadge>
                 </div>
               </div>
             ))}

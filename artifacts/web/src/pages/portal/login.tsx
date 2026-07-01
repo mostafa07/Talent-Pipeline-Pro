@@ -5,6 +5,9 @@ import { useCandidateLogin } from "@workspace/api-client-react";
 import { useCandidateAuth } from "@/lib/candidate-context";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageTransition } from "@/lib/motion";
 
 export default function CandidateLogin() {
   const [, navigate] = useLocation();
@@ -30,7 +33,7 @@ export default function CandidateLogin() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
+    <PageTransition className="min-h-screen w-full bg-background text-foreground flex flex-col">
       <header className="w-full border-b">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/portal" className="flex items-center gap-2 font-bold text-xl tracking-tight">
@@ -51,24 +54,24 @@ export default function CandidateLogin() {
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Email</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="login-email">Email</Label>
+              <Input
+                id="login-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full p-2 border rounded-md bg-background"
                 required
                 autoComplete="email"
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Password</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="login-password">Password</Label>
+              <Input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full p-2 border rounded-md bg-background"
                 required
                 autoComplete="current-password"
               />
@@ -76,7 +79,7 @@ export default function CandidateLogin() {
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
-            <Button type="submit" className="w-full gap-1.5" disabled={login.isPending}>
+            <Button type="submit" className="w-full gap-1.5" isLoading={login.isPending}>
               {login.isPending ? "Signing in..." : "Sign in"}
               {!login.isPending && <ArrowRight className="w-4 h-4" />}
             </Button>
@@ -90,6 +93,6 @@ export default function CandidateLogin() {
           </p>
         </Card>
       </main>
-    </div>
+    </PageTransition>
   );
 }

@@ -5,6 +5,9 @@ import { useCandidateSignup } from "@workspace/api-client-react";
 import { useCandidateAuth } from "@/lib/candidate-context";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageTransition } from "@/lib/motion";
 
 export default function CandidateSignup() {
   const [, navigate] = useLocation();
@@ -48,7 +51,7 @@ export default function CandidateSignup() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
+    <PageTransition className="min-h-screen w-full bg-background text-foreground flex flex-col">
       <header className="w-full border-b">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/portal" className="flex items-center gap-2 font-bold text-xl tracking-tight">
@@ -70,47 +73,47 @@ export default function CandidateSignup() {
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">First name</label>
-                <input
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-first-name">First name</Label>
+                <Input
+                  id="signup-first-name"
                   type="text"
                   value={form.firstName}
                   onChange={update("firstName")}
-                  className="w-full p-2 border rounded-md bg-background"
                   required
                   autoComplete="given-name"
                 />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Last name</label>
-                <input
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-last-name">Last name</Label>
+                <Input
+                  id="signup-last-name"
                   type="text"
                   value={form.lastName}
                   onChange={update("lastName")}
-                  className="w-full p-2 border rounded-md bg-background"
                   required
                   autoComplete="family-name"
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Email</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="signup-email">Email</Label>
+              <Input
+                id="signup-email"
                 type="email"
                 value={form.email}
                 onChange={update("email")}
-                className="w-full p-2 border rounded-md bg-background"
                 required
                 autoComplete="email"
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Password</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="signup-password">Password</Label>
+              <Input
+                id="signup-password"
                 type="password"
                 value={form.password}
                 onChange={update("password")}
-                className="w-full p-2 border rounded-md bg-background"
                 required
                 minLength={8}
                 autoComplete="new-password"
@@ -120,7 +123,7 @@ export default function CandidateSignup() {
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
-            <Button type="submit" className="w-full gap-1.5" disabled={signup.isPending}>
+            <Button type="submit" className="w-full gap-1.5" isLoading={signup.isPending}>
               {signup.isPending ? "Creating account..." : "Create account"}
               {!signup.isPending && <ArrowRight className="w-4 h-4" />}
             </Button>
@@ -134,6 +137,6 @@ export default function CandidateSignup() {
           </p>
         </Card>
       </main>
-    </div>
+    </PageTransition>
   );
 }

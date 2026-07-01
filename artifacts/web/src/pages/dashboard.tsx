@@ -265,7 +265,7 @@ export default function Dashboard() {
                       </div>
                       <div className="h-2 rounded-full bg-muted overflow-hidden">
                         <MotionBar
-                          className="h-full rounded-full bg-indigo-500"
+                          className="h-full rounded-full bg-info"
                           percent={totalSources > 0 ? (source.count / totalSources) * 100 : 0}
                           delay={i * 0.06}
                         />

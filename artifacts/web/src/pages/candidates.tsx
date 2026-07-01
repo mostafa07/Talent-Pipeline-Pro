@@ -33,6 +33,9 @@ import {
 } from "@/components/ui/empty";
 import { Users as UsersIcon } from "lucide-react";
 import { PageTransition, StaggerContainer, MotionItem } from "@/lib/motion";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { StatusBadge, screeningTone } from "@/lib/status";
 
 const emptyForm = {
   firstName: "",
@@ -185,17 +188,17 @@ export default function Candidates() {
 
   return (
     <PageTransition className="p-8 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Candidates</h1>
-        {view === "active" && (
-          <button
-            onClick={() => setOpen(true)}
-            className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
-          >
-            <Plus className="w-4 h-4" /> Add Candidate
-          </button>
-        )}
-      </div>
+      <PageHeader
+        title="Candidates"
+        description="Browse, search, and manage your talent pool."
+        actions={
+          view === "active" ? (
+            <Button onClick={() => setOpen(true)}>
+              <Plus className="w-4 h-4" /> Add Candidate
+            </Button>
+          ) : undefined
+        }
+      />
 
       <div className="inline-flex items-center rounded-md border bg-muted/40 p-1 mb-6">
         <button
@@ -225,12 +228,14 @@ export default function Candidates() {
           <span className="text-sm text-foreground">
             Showing only candidates with a hired application.
           </span>
-          <button
+          <Button
+            variant="link"
+            size="sm"
             onClick={() => navigate("/candidates")}
-            className="text-sm font-medium text-primary hover:underline"
+            className="h-auto p-0"
           >
             Clear filter
-          </button>
+          </Button>
         </div>
       )}
 
@@ -314,17 +319,18 @@ export default function Candidates() {
                         )}`}
                   </span>
                   {view === "archived" && (
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
                         handleRestore(candidate.id);
                       }}
-                      disabled={restoreCandidate.isPending}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
+                      isLoading={restoreCandidate.isPending}
                     >
                       <RotateCcw className="w-3.5 h-3.5" /> Restore
-                    </button>
+                    </Button>
                   )}
                 </div>
               </Card>
@@ -460,20 +466,16 @@ export default function Candidates() {
               </div>
             </div>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={createCandidate.isPending}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
-              >
+              </Button>
+              <Button type="submit" isLoading={createCandidate.isPending}>
                 {createCandidate.isPending ? "Adding..." : "Add Candidate"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -483,18 +485,5 @@ export default function Candidates() {
 }
 
 function ScreeningTag({ flag }: { flag: string }) {
-  const map: Record<string, string> = {
-    recommended: "bg-green-100 text-green-700 border-green-200",
-    review: "bg-amber-100 text-amber-800 border-amber-200",
-    unlikely: "bg-red-100 text-red-700 border-red-200",
-  };
-  return (
-    <span
-      className={`inline-block px-2 py-0.5 rounded text-xs font-medium border capitalize ${
-        map[flag] ?? "bg-gray-100 text-gray-700 border-gray-200"
-      }`}
-    >
-      {flag}
-    </span>
-  );
+  return <StatusBadge tone={screeningTone(flag)}>{flag}</StatusBadge>;
 }

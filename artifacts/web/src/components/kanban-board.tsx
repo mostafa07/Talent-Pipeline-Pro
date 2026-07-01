@@ -61,6 +61,8 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { StatusBadge, screeningTone } from "@/lib/status";
 
 export type GroupByField = "none" | "source" | "status";
 
@@ -261,19 +263,10 @@ function ApplicationCard({
 }
 
 function ScreeningTag({ flag }: { flag: string }) {
-  const map: Record<string, string> = {
-    recommended: "bg-green-100 text-green-700 border-green-200",
-    review: "bg-amber-100 text-amber-800 border-amber-200",
-    unlikely: "bg-red-100 text-red-700 border-red-200",
-  };
   return (
-    <span
-      className={`px-1.5 py-0.5 rounded text-[10px] font-medium border capitalize ${
-        map[flag] ?? "bg-gray-100 text-gray-700 border-gray-200"
-      }`}
-    >
+    <StatusBadge tone={screeningTone(flag)} className="px-1.5 text-[10px]">
       {flag}
-    </span>
+    </StatusBadge>
   );
 }
 
@@ -442,27 +435,29 @@ function StageEditor({
             </div>
             <div className="flex items-center justify-between pt-1">
               {canDelete && onDeleteStage ? (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setOpen(false);
                     setConfirmOpen(true);
                   }}
-                  className="text-destructive hover:text-destructive/80 text-sm flex items-center gap-1"
+                  className="text-destructive hover:text-destructive"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Delete
-                </button>
+                </Button>
               ) : (
                 <span />
               )}
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={save}
                 disabled={!name.trim()}
-                className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-sm font-medium disabled:opacity-50"
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         </PopoverContent>
@@ -736,14 +731,14 @@ function AddStageColumn({
             </div>
           </div>
           <div className="flex justify-end">
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={create}
               disabled={!name.trim()}
-              className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-sm font-medium disabled:opacity-50"
             >
               Add stage
-            </button>
+            </Button>
           </div>
         </div>
       </PopoverContent>
@@ -1005,10 +1000,10 @@ export function KanbanBoard({
         </Select>
         <Popover>
           <PopoverTrigger asChild>
-            <button className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-accent transition-colors">
+            <Button variant="outline" className="h-9">
               <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
               Customize
-            </button>
+            </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-60">
             <div className="space-y-3">

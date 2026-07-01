@@ -60,6 +60,12 @@ import {
 import { ResumeViewer } from "@/components/resume-viewer";
 import type { Resume } from "@workspace/api-client-react";
 import { Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  StatusBadge,
+  applicationStatusTone,
+  toneSubtle,
+} from "@/lib/status";
 
 export default function CandidateDetail() {
   const { id: idStr } = useParams();
@@ -380,7 +386,7 @@ export default function CandidateDetail() {
                   href={candidate.linkedinUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1.5 text-blue-600 hover:underline"
+                  className="flex items-center gap-1.5 text-primary hover:underline"
                 >
                   <Linkedin className="w-4 h-4" /> LinkedIn
                 </a>
@@ -391,42 +397,43 @@ export default function CandidateDetail() {
         <div className="flex items-center gap-2">
           {candidate.archivedAt ? (
             <>
-              <button
+              <Button
+                variant="outline"
                 onClick={handleRestore}
-                disabled={restoreCandidate.isPending}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted flex items-center gap-1.5 disabled:opacity-50"
+                isLoading={restoreCandidate.isPending}
               >
                 <RotateCcw className="w-4 h-4" />{" "}
                 {restoreCandidate.isPending ? "Restoring..." : "Restore"}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="destructive"
                 onClick={() => setPermanentOpen(true)}
-                className="px-3 py-2 border border-destructive/30 text-destructive rounded-md text-sm font-medium hover:bg-destructive/10 flex items-center gap-1.5"
               >
                 <Trash2 className="w-4 h-4" /> Delete Permanently
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button
-                onClick={openEdit}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
-              >
+              <Button variant="outline" onClick={openEdit}>
                 Edit Profile
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="destructive"
                 onClick={() => setDeleteOpen(true)}
-                className="px-3 py-2 border border-destructive/30 text-destructive rounded-md text-sm font-medium hover:bg-destructive/10 flex items-center gap-1.5"
               >
                 <Trash2 className="w-4 h-4" /> Delete
-              </button>
+              </Button>
             </>
           )}
         </div>
       </div>
 
       {candidate.archivedAt && (
-        <div className="flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+        <div
+          className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-sm ${toneSubtle(
+            "warning",
+          )}`}
+        >
           <Archive className="w-4 h-4 flex-shrink-0" />
           <span>
             This candidate is archived
@@ -469,21 +476,9 @@ export default function CandidateDetail() {
                             {app.source}
                           </div>
                         </div>
-                        <div
-                          className={`px-2.5 py-0.5 rounded text-xs font-medium capitalize border
-                          ${
-                            app.status === "active"
-                              ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400"
-                              : app.status === "hired"
-                                ? "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:border-green-800 dark:text-green-400"
-                                : app.status === "rejected"
-                                  ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:border-red-800 dark:text-red-400"
-                                  : "bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300"
-                          }
-                        `}
-                        >
+                        <StatusBadge tone={applicationStatusTone(app.status)}>
                           {app.status}
-                        </div>
+                        </StatusBadge>
                       </div>
                       {app.aiScore !== null && app.aiScore !== undefined && (
                         <div className="mt-3 flex items-center gap-2">
@@ -508,12 +503,14 @@ export default function CandidateDetail() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle>Documents</CardTitle>
-              <button
+              <Button
+                variant="link"
+                size="sm"
                 onClick={() => setUploadOpen(true)}
-                className="text-xs font-medium text-primary hover:underline"
+                className="h-auto p-0"
               >
                 Add
-              </button>
+              </Button>
             </CardHeader>
             <CardContent>
               {candidate.resumes?.length ? (
@@ -556,14 +553,16 @@ export default function CandidateDetail() {
                             </div>
                           </button>
                           <div className="flex items-center flex-shrink-0">
-                            <button
+                            <Button
                               type="button"
+                              variant="link"
+                              size="sm"
                               onClick={() => openViewer(resume)}
-                              className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-primary hover:underline"
+                              className="h-auto px-2 py-1"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               View
-                            </button>
+                            </Button>
                             {resume.fileUrl && (
                               <a
                                 href={
@@ -597,7 +596,9 @@ export default function CandidateDetail() {
                                 {resume.parsedTitles.map((t, i) => (
                                   <span
                                     key={i}
-                                    className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200"
+                                    className={`text-xs px-2 py-0.5 rounded-full border ${toneSubtle(
+                                      "info",
+                                    )}`}
                                   >
                                     {t}
                                   </span>
@@ -632,10 +633,12 @@ export default function CandidateDetail() {
                           </div>
                         )}
 
-                        <button
+                        <Button
+                          variant="link"
+                          size="sm"
                           onClick={() => handleParse(resume.id)}
                           disabled={parseResume.isPending}
-                          className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                          className="h-auto p-0"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           {isParsing
@@ -643,7 +646,7 @@ export default function CandidateDetail() {
                             : hasParsed
                               ? "Re-parse with AI"
                               : "Parse with AI"}
-                        </button>
+                        </Button>
                       </div>
                     );
                   })}
@@ -846,20 +849,16 @@ export default function CandidateDetail() {
               </div>
             </div>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setEditOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={updateCandidate.isPending}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
-              >
+              </Button>
+              <Button type="submit" isLoading={updateCandidate.isPending}>
                 {updateCandidate.isPending ? "Saving..." : "Save Changes"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -917,24 +916,24 @@ export default function CandidateDetail() {
               each time you upload a document for this candidate.
             </p>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setUploadOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                disabled={!resumeFile || isUploading || createResume.isPending}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                disabled={!resumeFile}
+                isLoading={isUploading || createResume.isPending}
               >
                 {isUploading
                   ? "Uploading..."
                   : createResume.isPending
                     ? "Saving..."
                     : "Upload Document"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

@@ -16,6 +16,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -147,13 +148,13 @@ export function BillingCard({
                 : "Your workspace is on the PRO plan."}
             </p>
             {isAdmin && (
-              <button
+              <Button
+                variant="outline"
                 onClick={handleManage}
-                disabled={portal.isPending}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted disabled:opacity-50"
+                isLoading={portal.isPending}
               >
                 {portal.isPending ? "Opening..." : "Manage subscription"}
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -162,13 +163,13 @@ export function BillingCard({
               Upgrade to unlock Head Hunting AI.
             </p>
             {isAdmin ? (
-              <button
+              <Button
                 onClick={handleUpgrade}
-                disabled={checkout.isPending || !billing?.stripeConfigured}
-                className="bg-primary text-primary-foreground px-5 py-2 rounded-md text-sm font-medium hover:opacity-90 disabled:opacity-50"
+                disabled={!billing?.stripeConfigured}
+                isLoading={checkout.isPending}
               >
                 {checkout.isPending ? "Redirecting..." : "Upgrade to PRO"}
-              </button>
+              </Button>
             ) : (
               <span className="text-sm text-muted-foreground">
                 Ask an admin to upgrade.

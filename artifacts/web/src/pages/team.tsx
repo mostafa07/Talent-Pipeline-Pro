@@ -22,9 +22,7 @@ import {
   Search,
   Trash2,
   Clock,
-  AlertCircle,
 } from "lucide-react";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -52,15 +50,14 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from "@/components/ui/empty";
+import { ErrorState } from "@/components/ui/error-state";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge, roleTone } from "@/lib/status";
 import { PageTransition, StaggerContainer, MotionItem } from "@/lib/motion";
 
 const ROLES = ["admin", "recruiter", "interviewer"] as const;
-
-function roleBadgeClass(role: string) {
-  if (role === "admin") return "bg-purple-50 text-purple-700 border-purple-200";
-  if (role === "recruiter") return "bg-blue-50 text-blue-700 border-blue-200";
-  return "bg-gray-50 text-gray-700 border-gray-200";
-}
 
 export default function Team() {
   const { companyId } = useAppContext();
@@ -220,22 +217,18 @@ export default function Team() {
 
   return (
     <PageTransition className="p-8 max-w-5xl mx-auto space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Team Members</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage who has access to your workspace.
-          </p>
-        </div>
-        {isAdmin && (
-          <button
-            onClick={() => setIsAdding(!isAdding)}
-            className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 shadow-sm shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
-          >
-            <UserPlus className="w-4 h-4" /> Add Member
-          </button>
-        )}
-      </div>
+      <PageHeader
+        className="mb-0"
+        title="Team Members"
+        description="Manage who has access to your workspace."
+        actions={
+          isAdmin && (
+            <Button onClick={() => setIsAdding(!isAdding)}>
+              <UserPlus className="w-4 h-4" /> Add Member
+            </Button>
+          )
+        }
+      />
 
       {isAdmin && isAdding && (
         <Card className="border-primary/50 shadow-sm">
@@ -243,26 +236,25 @@ export default function Team() {
             <CardTitle className="text-lg">Invite New Member</CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleAddMember} className="flex items-end gap-4">
-              <div className="flex-1 space-y-1">
-                <label className="text-sm font-medium text-muted-foreground">
-                  Email Address
-                </label>
-                <input
+            <form
+              onSubmit={handleAddMember}
+              className="flex flex-col gap-4 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="new-member-email">Email address</Label>
+                <Input
+                  id="new-member-email"
                   type="email"
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="colleague@company.com"
-                  className="w-full p-2 border rounded-md"
                   required
                 />
               </div>
-              <div className="w-48 space-y-1">
-                <label className="text-sm font-medium text-muted-foreground">
-                  Role
-                </label>
+              <div className="space-y-1.5 sm:w-48">
+                <Label htmlFor="new-member-role">Role</Label>
                 <Select value={newRole} onValueChange={setNewRole}>
-                  <SelectTrigger>
+                  <SelectTrigger id="new-member-role">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -274,13 +266,9 @@ export default function Team() {
                   </SelectContent>
                 </Select>
               </div>
-              <button
-                type="submit"
-                disabled={addMember.isPending}
-                className="bg-primary text-primary-foreground px-6 py-2 rounded-md font-medium disabled:opacity-50 h-[42px]"
-              >
+              <Button type="submit" isLoading={addMember.isPending}>
                 {addMember.isPending ? "Inviting..." : "Send Invite"}
-              </button>
+              </Button>
             </form>
             <p className="text-xs text-muted-foreground mt-3">
               You can invite someone who hasn't signed in yet. They'll
@@ -300,32 +288,25 @@ export default function Team() {
             className="pl-9"
           />
         </div>
-        <select
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="p-2 border rounded-md bg-background text-sm w-full sm:w-44"
-        >
-          <option value="all">All roles</option>
-          <option value="admin">Admin</option>
-          <option value="recruiter">Recruiter</option>
-          <option value="interviewer">Interviewer</option>
-        </select>
+        <Select value={roleFilter} onValueChange={setRoleFilter}>
+          <SelectTrigger className="w-full sm:w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All roles</SelectItem>
+            <SelectItem value="admin">Admin</SelectItem>
+            <SelectItem value="recruiter">Recruiter</SelectItem>
+            <SelectItem value="interviewer">Interviewer</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {isError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Failed to load team members</AlertTitle>
-          <AlertDescription className="flex items-center gap-3">
-            <span>Something went wrong while fetching your team.</span>
-            <button
-              onClick={() => refetch()}
-              className="underline font-medium hover:opacity-80"
-            >
-              Try again
-            </button>
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          title="Failed to load team members"
+          description="Something went wrong while fetching your team."
+          onRetry={() => refetch()}
+        />
       ) : isLoading ? (
         <div className="grid gap-4">
           {[1, 2, 3].map((i) => (
@@ -375,17 +356,14 @@ export default function Team() {
                       </SelectContent>
                     </Select>
                   ) : (
-                    <span
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize flex items-center gap-1.5 border ${roleBadgeClass(
-                        member.role,
-                      )}`}
-                    >
-                      <Shield className="w-3 h-3" />
+                    <StatusBadge tone={roleTone(member.role)} icon={Shield}>
                       {member.role}
-                    </span>
+                    </StatusBadge>
                   )}
                   {isAdmin && (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() =>
                         setPendingRemoval({
                           type: "member",
@@ -395,11 +373,11 @@ export default function Team() {
                             : member.email || "this member",
                         })
                       }
-                      className="text-muted-foreground hover:text-destructive p-2 rounded hover:bg-muted transition-colors"
+                      className="text-muted-foreground hover:text-destructive"
                       aria-label="Remove member"
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               </CardContent>
@@ -451,16 +429,13 @@ export default function Team() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize flex items-center gap-1.5 border ${roleBadgeClass(
-                        invite.role,
-                      )}`}
-                    >
-                      <Shield className="w-3 h-3" />
+                    <StatusBadge tone={roleTone(invite.role)} icon={Shield}>
                       {invite.role}
-                    </span>
+                    </StatusBadge>
                     {isAdmin && (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() =>
                           setPendingRemoval({
                             type: "invitation",
@@ -468,11 +443,11 @@ export default function Team() {
                             label: invite.email,
                           })
                         }
-                        className="text-muted-foreground hover:text-destructive p-2 rounded hover:bg-muted transition-colors"
+                        className="text-muted-foreground hover:text-destructive"
                         aria-label="Cancel invitation"
                       >
                         <Trash2 className="w-4 h-4" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </CardContent>

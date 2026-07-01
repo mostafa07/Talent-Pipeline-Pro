@@ -14,6 +14,8 @@ import {
   FileWarning,
 } from "lucide-react";
 import { format } from "date-fns";
+import { Button } from "@/components/ui/button";
+import { toneSubtle } from "@/lib/status";
 
 function resolveFileUrl(fileUrl: string): string {
   return fileUrl.startsWith("/objects/")
@@ -148,7 +150,7 @@ export function ResumeViewer({ resume, open, onOpenChange }: ResumeViewerProps) 
                           {resume.parsedTitles.map((t, i) => (
                             <span
                               key={i}
-                              className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200"
+                              className={`text-xs px-2 py-0.5 rounded-full border ${toneSubtle("info")}`}
                             >
                               {t}
                             </span>
@@ -205,22 +207,16 @@ export function ResumeViewer({ resume, open, onOpenChange }: ResumeViewerProps) 
 
             <div className="flex justify-end gap-2 px-6 py-4 border-t">
               {canDownload && (
-                <a
-                  href={fileUrl!}
-                  download={resume.fileName}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
-                >
-                  <Download className="w-4 h-4" />
-                  Download
-                </a>
+                <Button asChild variant="outline">
+                  <a href={fileUrl!} download={resume.fileName}>
+                    <Download className="w-4 h-4" />
+                    Download
+                  </a>
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium"
-              >
+              <Button type="button" onClick={() => onOpenChange(false)}>
                 Close
-              </button>
+              </Button>
             </div>
           </>
         )}

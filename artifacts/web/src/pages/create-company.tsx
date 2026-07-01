@@ -4,6 +4,10 @@ import { useCreateCompany } from "@workspace/api-client-react";
 import { useAppContext } from "@/lib/context";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
+import { PageTransition } from "@/lib/motion";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const NAME_MAX_LENGTH = 100;
 
@@ -45,24 +49,27 @@ export default function CreateCompany() {
   };
 
   return (
-    <div className="flex h-screen items-center justify-center bg-background">
+    <PageTransition className="flex h-screen items-center justify-center bg-background">
       <div className="w-full max-w-md p-8 border rounded-lg shadow-sm bg-card">
         {hasCompanies && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setLocation("/")}
-            className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="mb-4 -ml-2 text-muted-foreground"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to workspace
-          </button>
+          </Button>
         )}
         <h1 className="text-2xl font-bold mb-6 text-center">Create your workspace</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Company Name</label>
-            <input 
-              type="text" 
+          <div className="space-y-1.5">
+            <Label htmlFor="company-name">Company Name</Label>
+            <Input
+              id="company-name"
+              type="text"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -70,21 +77,21 @@ export default function CreateCompany() {
               }}
               maxLength={NAME_MAX_LENGTH}
               aria-invalid={!!error}
-              className={`w-full p-2 border rounded-md ${error ? "border-destructive" : ""}`}
+              className={error ? "border-destructive" : ""}
             />
             {error && (
               <p className="text-sm text-destructive mt-1">{error}</p>
             )}
           </div>
-          <button 
-            type="submit" 
-            disabled={createCompany.isPending}
-            className="w-full bg-primary text-primary-foreground py-2 rounded-md font-medium"
+          <Button
+            type="submit"
+            className="w-full"
+            isLoading={createCompany.isPending}
           >
             {createCompany.isPending ? "Creating..." : "Create Workspace"}
-          </button>
+          </Button>
         </form>
       </div>
-    </div>
+    </PageTransition>
   );
 }

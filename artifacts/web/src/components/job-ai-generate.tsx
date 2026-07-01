@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useGenerateJobDraft, type JobDraft } from "@workspace/api-client-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { Sparkles } from "lucide-react";
 
 export function JobAiGenerate({
@@ -49,15 +50,16 @@ export function JobAiGenerate({
         disabled={generate.isPending}
       />
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <button
+      <Button
         type="button"
+        size="sm"
         onClick={handleGenerate}
-        disabled={generate.isPending || !brief.trim()}
-        className="bg-primary text-primary-foreground px-3 py-1.5 rounded-md text-sm font-medium disabled:opacity-50 flex items-center gap-2"
+        disabled={!brief.trim()}
+        isLoading={generate.isPending}
       >
         <Sparkles className="w-3.5 h-3.5" />
         {generate.isPending ? "Generating..." : "Generate draft"}
-      </button>
+      </Button>
     </div>
   );
 }

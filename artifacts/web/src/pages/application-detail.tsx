@@ -57,6 +57,17 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { PageTransition } from "@/lib/motion";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import {
+  StatusBadge,
+  toneDot,
+  applicationStatusTone,
+  interviewStatusTone,
+  emailStatusTone,
+  feedbackTone,
+  screeningTone,
+} from "@/lib/status";
 
 type StatusAction = "hired" | "rejected" | "withdrawn";
 
@@ -441,14 +452,9 @@ export default function ApplicationDetail() {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Status:</span>
-            <span className={`px-2.5 py-0.5 rounded text-xs font-medium capitalize border
-              ${application.status === 'active' ? 'bg-blue-50 text-blue-700 border-blue-200' : 
-                application.status === 'hired' ? 'bg-green-50 text-green-700 border-green-200' : 
-                application.status === 'rejected' ? 'bg-red-50 text-red-700 border-red-200' : 
-                'bg-gray-50 text-gray-700 border-gray-200'}
-            `}>
+            <StatusBadge tone={applicationStatusTone(application.status)}>
               {application.status}
-            </span>
+            </StatusBadge>
           </div>
           {application.screeningFlag && (
             <div className="flex items-center gap-2">
@@ -489,11 +495,11 @@ export default function ApplicationDetail() {
                   </div>
                   {application.aiBreakdown.strengths.length > 0 && (
                     <div>
-                      <div className="text-xs font-semibold text-green-700 mb-1.5">Strengths</div>
+                      <div className="text-xs font-semibold text-success mb-1.5">Strengths</div>
                       <ul className="space-y-1">
                         {application.aiBreakdown.strengths.map((s, i) => (
                           <li key={i} className="flex items-start gap-2 text-sm">
-                            <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
                             <span>{s}</span>
                           </li>
                         ))}
@@ -502,11 +508,11 @@ export default function ApplicationDetail() {
                   )}
                   {application.aiBreakdown.gaps.length > 0 && (
                     <div>
-                      <div className="text-xs font-semibold text-amber-700 mb-1.5">Gaps</div>
+                      <div className="text-xs font-semibold text-warning mb-1.5">Gaps</div>
                       <ul className="space-y-1">
                         {application.aiBreakdown.gaps.map((g, i) => (
                           <li key={i} className="flex items-start gap-2 text-sm">
-                            <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+                            <AlertTriangle className="w-4 h-4 text-warning mt-0.5 flex-shrink-0" />
                             <span>{g}</span>
                           </li>
                         ))}
@@ -522,18 +528,17 @@ export default function ApplicationDetail() {
                 </div>
               )}
 
-              <button
+              <Button
                 onClick={handleAnalyze}
-                disabled={analyzeApplication.isPending}
-                className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 hover:opacity-90"
+                isLoading={analyzeApplication.isPending}
               >
-                <Sparkles className="w-4 h-4" />
+                {!analyzeApplication.isPending && <Sparkles className="w-4 h-4" />}
                 {analyzeApplication.isPending
                   ? "Analyzing..."
                   : application.aiSummary
                     ? "Re-run Analysis"
                     : "Analyze with AI"}
-              </button>
+              </Button>
             </CardContent>
           </Card>
 
@@ -558,13 +563,14 @@ export default function ApplicationDetail() {
                     className="w-full min-h-[100px] p-3 rounded-lg border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none text-sm"
                   />
                   <div className="flex justify-end">
-                    <button 
-                      type="submit" 
-                      disabled={createNote.isPending || !newNote.trim()}
-                      className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 hover:opacity-90"
+                    <Button
+                      type="submit"
+                      disabled={!newNote.trim()}
+                      isLoading={createNote.isPending}
                     >
-                      <Send className="w-4 h-4" /> {createNote.isPending ? "Posting..." : "Post Note"}
-                    </button>
+                      {!createNote.isPending && <Send className="w-4 h-4" />}
+                      {createNote.isPending ? "Posting..." : "Post Note"}
+                    </Button>
                   </div>
                 </form>
               </div>
@@ -618,7 +624,7 @@ export default function ApplicationDetail() {
                         )}
                         {feedbackSummary.disagreements.length > 0 && (
                           <div>
-                            <div className="text-xs font-semibold text-amber-700 mb-1">Disagreements</div>
+                            <div className="text-xs font-semibold text-warning mb-1">Disagreements</div>
                             <ul className="list-disc list-inside text-sm space-y-0.5">
                               {feedbackSummary.disagreements.map((d, i) => (
                                 <li key={i}>{d}</li>
@@ -632,18 +638,17 @@ export default function ApplicationDetail() {
                         Synthesize all feedback and interview notes into consensus, themes, and disagreements.
                       </p>
                     )}
-                    <button
+                    <Button
                       onClick={handleSummarizeFeedback}
-                      disabled={summarizeFeedback.isPending}
-                      className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 hover:opacity-90"
+                      isLoading={summarizeFeedback.isPending}
                     >
-                      <Sparkles className="w-4 h-4" />
+                      {!summarizeFeedback.isPending && <Sparkles className="w-4 h-4" />}
                       {summarizeFeedback.isPending
                         ? "Summarizing..."
                         : feedbackSummary
                           ? "Refresh Summary"
                           : "Summarize with AI"}
-                    </button>
+                    </Button>
                   </CardContent>
                 </Card>
               )}
@@ -705,13 +710,9 @@ export default function ApplicationDetail() {
                   />
                 </div>
                 <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={createFeedback.isPending}
-                    className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
-                  >
+                  <Button type="submit" isLoading={createFeedback.isPending}>
                     {createFeedback.isPending ? "Submitting..." : "Submit Feedback"}
-                  </button>
+                  </Button>
                 </div>
               </form>
 
@@ -719,10 +720,7 @@ export default function ApplicationDetail() {
                 <div className="space-y-4">
                   {feedbacks.map(fb => (
                     <Card key={fb.id} className="overflow-hidden">
-                      <div className={`h-1 w-full ${
-                        fb.recommendation === 'hire' ? 'bg-green-500' : 
-                        fb.recommendation === 'no_hire' ? 'bg-red-500' : 'bg-yellow-500'
-                      }`} />
+                      <div className={`h-1 w-full ${toneDot(feedbackTone(fb.recommendation))}`} />
                       <CardContent className="p-4">
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex items-center gap-2">
@@ -734,16 +732,18 @@ export default function ApplicationDetail() {
                             <span className="text-xs text-muted-foreground mx-1">•</span>
                             <span className="text-xs text-muted-foreground">{format(new Date(fb.createdAt), "MMM d")}</span>
                           </div>
-                          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold capitalize
-                            ${fb.recommendation === 'hire' ? 'bg-green-100 text-green-700' : 
-                              fb.recommendation === 'no_hire' ? 'bg-red-100 text-red-700' : 
-                              'bg-yellow-100 text-yellow-800'}
-                          `}>
-                            {fb.recommendation === 'hire' ? <ThumbsUp className="w-3.5 h-3.5" /> : 
-                             fb.recommendation === 'no_hire' ? <ThumbsDown className="w-3.5 h-3.5" /> : 
-                             <HelpCircle className="w-3.5 h-3.5" />}
+                          <StatusBadge
+                            tone={feedbackTone(fb.recommendation)}
+                            icon={
+                              fb.recommendation === 'hire'
+                                ? ThumbsUp
+                                : fb.recommendation === 'no_hire'
+                                  ? ThumbsDown
+                                  : HelpCircle
+                            }
+                          >
                             {fb.recommendation.replace('_', ' ')}
-                          </div>
+                          </StatusBadge>
                         </div>
                         {fb.comment && <p className="text-sm">{fb.comment}</p>}
                       </CardContent>
@@ -827,15 +827,11 @@ export default function ApplicationDetail() {
                   </div>
                 </div>
                 <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={createInterview.isPending}
-                    className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
-                  >
+                  <Button type="submit" isLoading={createInterview.isPending}>
                     {createInterview.isPending
                       ? "Scheduling..."
                       : "Schedule Interview"}
-                  </button>
+                  </Button>
                 </div>
               </form>
 
@@ -858,13 +854,9 @@ export default function ApplicationDetail() {
                             )}
                           </div>
                         </div>
-                        <span className={`text-xs px-2 py-1 rounded capitalize ${
-                          interview.status === 'scheduled' ? 'bg-blue-100 text-blue-700' :
-                          interview.status === 'completed' ? 'bg-green-100 text-green-700' :
-                          'bg-gray-100 text-gray-700'
-                        }`}>
+                        <StatusBadge tone={interviewStatusTone(interview.status)}>
                           {interview.status}
-                        </span>
+                        </StatusBadge>
                       </CardContent>
                     </Card>
                   ))}
@@ -876,12 +868,9 @@ export default function ApplicationDetail() {
 
             <TabsContent value="emails" className="pt-6 space-y-6">
               <div className="flex justify-end">
-                <button
-                  onClick={handleOpenEmail}
-                  className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium hover:opacity-90"
-                >
+                <Button onClick={handleOpenEmail}>
                   <Mail className="w-4 h-4" /> Compose Email
-                </button>
+                </Button>
               </div>
 
               {isEmailsLoading ? (
@@ -890,9 +879,10 @@ export default function ApplicationDetail() {
                   <Skeleton className="h-20 rounded-lg" />
                 </div>
               ) : isEmailsError ? (
-                <div className="text-center py-10 text-muted-foreground border border-dashed rounded-lg">
-                  Failed to load emails. Please try again.
-                </div>
+                <ErrorState
+                  title="Failed to load emails"
+                  description="Something went wrong while fetching this candidate's emails."
+                />
               ) : emails.length ? (
                 <div className="space-y-4">
                   {emails.map((email) => (
@@ -911,23 +901,17 @@ export default function ApplicationDetail() {
                             </div>
                           </div>
                           <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className={`text-xs px-2 py-0.5 rounded capitalize ${
-                              email.status === 'failed' ? 'bg-red-100 text-red-700' :
-                              email.status === 'queued' ? 'bg-amber-100 text-amber-700' :
-                              'bg-green-100 text-green-700'
-                            }`}>
+                            <StatusBadge tone={emailStatusTone(email.status)}>
                               {email.status}
-                            </span>
-                            <span className={`text-xs px-2 py-0.5 rounded capitalize ${
-                              email.type === 'manual' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
-                            }`}>
+                            </StatusBadge>
+                            <StatusBadge tone={email.type === 'manual' ? 'info' : 'accent'}>
                               {email.type.replace('_', ' ')}
-                            </span>
+                            </StatusBadge>
                             <span className="text-xs text-muted-foreground">{format(new Date(email.createdAt), "MMM d")}</span>
                           </div>
                         </div>
                         {email.status === 'failed' && email.error && (
-                          <p className="text-xs text-red-600 mb-2">Delivery failed: {email.error}</p>
+                          <p className="text-xs text-destructive mb-2">Delivery failed: {email.error}</p>
                         )}
                         <p className="text-sm whitespace-pre-wrap text-muted-foreground">{email.body}</p>
                       </CardContent>
@@ -960,27 +944,21 @@ export default function ApplicationDetail() {
           </Card>
           
           <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => setScheduleOpen(true)}
-              className="bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors"
-            >
+            <Button variant="outline" onClick={() => setScheduleOpen(true)}>
               Schedule
-            </button>
-            <button
-              onClick={handleOpenEmail}
-              className="bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors"
-            >
+            </Button>
+            <Button variant="outline" onClick={handleOpenEmail}>
               Email
-            </button>
-            <button
+            </Button>
+            <Button
+              className="col-span-2"
               onClick={() => {
                 setSelectedStageId(String(application.stageId));
                 setStageDialogOpen(true);
               }}
-              className="col-span-2 bg-primary text-primary-foreground rounded-md py-2 text-sm font-medium hover:opacity-90 transition-opacity"
             >
               Move Stage
-            </button>
+            </Button>
           </div>
 
           <Card>
@@ -988,27 +966,27 @@ export default function ApplicationDetail() {
               <CardTitle className="text-base">Status</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-2">
-              <button
+              <Button
                 onClick={() => setStatusConfirm("hired")}
                 disabled={application.status === "hired" || updateApplication.isPending}
-                className="rounded-md py-2 text-sm font-medium border border-green-200 bg-green-50 text-green-700 hover:bg-green-100 transition-colors disabled:opacity-50"
+                className="bg-success text-success-foreground border-success/60 hover:bg-success/90"
               >
                 {STATUS_ACTION_COPY.hired.label}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="destructive"
                 onClick={() => setStatusConfirm("rejected")}
                 disabled={application.status === "rejected" || updateApplication.isPending}
-                className="rounded-md py-2 text-sm font-medium border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:opacity-50"
               >
                 {STATUS_ACTION_COPY.rejected.label}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
                 onClick={() => setStatusConfirm("withdrawn")}
                 disabled={application.status === "withdrawn" || updateApplication.isPending}
-                className="rounded-md py-2 text-sm font-medium border bg-background hover:bg-muted transition-colors disabled:opacity-50"
               >
                 {STATUS_ACTION_COPY.withdrawn.label}
-              </button>
+              </Button>
             </CardContent>
           </Card>
           <Card>
@@ -1019,20 +997,20 @@ export default function ApplicationDetail() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                <button
+                <Button
+                  variant="outline"
                   onClick={() => handleDraftEmail("outreach")}
                   disabled={draftEmail.isPending}
-                  className="flex items-center justify-center gap-1.5 bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50"
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Outreach
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={() => handleDraftEmail("status_change")}
                   disabled={draftEmail.isPending}
-                  className="flex items-center justify-center gap-1.5 bg-background border shadow-sm rounded-md py-2 text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50"
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Status Update
-                </button>
+                </Button>
               </div>
               {draftEmail.isPending && (
                 <p className="text-xs text-muted-foreground">Drafting email...</p>
@@ -1061,19 +1039,18 @@ export default function ApplicationDetail() {
                     />
                   </div>
                   <div className="flex gap-2">
-                    <button
+                    <Button
+                      className="flex-1"
                       onClick={handleSendDraft}
-                      disabled={sendEmail.isPending || !emailDraft.subject.trim() || !emailDraft.body.trim()}
-                      className="flex-1 flex items-center justify-center gap-1.5 bg-primary text-primary-foreground rounded-md py-2 text-sm font-medium hover:opacity-90 disabled:opacity-50"
+                      disabled={!emailDraft.subject.trim() || !emailDraft.body.trim()}
+                      isLoading={sendEmail.isPending}
                     >
-                      <Send className="w-3.5 h-3.5" /> {sendEmail.isPending ? "Sending..." : "Send"}
-                    </button>
-                    <button
-                      onClick={() => setEmailDraft(null)}
-                      className="px-3 bg-background border rounded-md py-2 text-sm font-medium hover:bg-muted"
-                    >
+                      {!sendEmail.isPending && <Send className="w-3.5 h-3.5" />}
+                      {sendEmail.isPending ? "Sending..." : "Send"}
+                    </Button>
+                    <Button variant="outline" onClick={() => setEmailDraft(null)}>
                       Discard
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -1105,24 +1082,23 @@ export default function ApplicationDetail() {
               </Select>
             </div>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setStageDialogOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={
-                  updateApplication.isPending ||
                   !selectedStageId ||
                   selectedStageId === String(application.stageId)
                 }
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                isLoading={updateApplication.isPending}
               >
                 {updateApplication.isPending ? "Moving..." : "Move Stage"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1198,20 +1174,20 @@ export default function ApplicationDetail() {
               />
             </div>
             <DialogFooter>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setScheduleOpen(false)}
-                className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                disabled={createInterview.isPending || !interviewForm.scheduledAt}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                disabled={!interviewForm.scheduledAt}
+                isLoading={createInterview.isPending}
               >
                 {createInterview.isPending ? "Scheduling..." : "Schedule Interview"}
-              </button>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1255,24 +1231,23 @@ export default function ApplicationDetail() {
                 />
               </div>
               <DialogFooter>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setEmailOpen(false)}
-                  className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={
-                    sendEmail.isPending ||
                     !emailForm.subject.trim() ||
                     !emailForm.body.trim()
                   }
-                  className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50"
+                  isLoading={sendEmail.isPending}
                 >
                   {sendEmail.isPending ? "Sending..." : "Send Email"}
-                </button>
+                </Button>
               </DialogFooter>
             </form>
           ) : (
@@ -1282,13 +1257,13 @@ export default function ApplicationDetail() {
                 their profile before sending a message.
               </p>
               <DialogFooter>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setEmailOpen(false)}
-                  className="px-4 py-2 border rounded-md text-sm font-medium hover:bg-muted"
                 >
                   Close
-                </button>
+                </Button>
               </DialogFooter>
             </div>
           )}
@@ -1332,34 +1307,16 @@ export default function ApplicationDetail() {
 }
 
 function ScreeningBadge({ flag }: { flag: string }) {
-  const config: Record<string, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
-    recommended: {
-      label: "Recommended",
-      className: "bg-green-100 text-green-700 border-green-200",
-      Icon: CheckCircle2,
-    },
-    review: {
-      label: "Review",
-      className: "bg-amber-100 text-amber-800 border-amber-200",
-      Icon: AlertTriangle,
-    },
-    unlikely: {
-      label: "Unlikely",
-      className: "bg-red-100 text-red-700 border-red-200",
-      Icon: XCircle,
-    },
+  const config: Record<string, { label: string; Icon: typeof CheckCircle2 }> = {
+    recommended: { label: "Recommended", Icon: CheckCircle2 },
+    review: { label: "Review", Icon: AlertTriangle },
+    unlikely: { label: "Unlikely", Icon: XCircle },
   };
-  const c = config[flag] ?? {
-    label: flag,
-    className: "bg-gray-100 text-gray-700 border-gray-200",
-    Icon: FileText,
-  };
-  const { Icon } = c;
+  const c = config[flag] ?? { label: flag, Icon: FileText };
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border ${c.className}`}>
-      <Icon className="w-3.5 h-3.5" />
+    <StatusBadge tone={screeningTone(flag)} icon={c.Icon}>
       {c.label}
-    </span>
+    </StatusBadge>
   );
 }
 

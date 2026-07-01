@@ -1,5 +1,9 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
 
+type ChatCompletionCreateParams = Parameters<
+  typeof openai.chat.completions.create
+>[0];
+
 const MODEL = "gpt-5.4";
 
 const DEFAULT_TIMEOUT_MS = 45_000;
@@ -31,11 +35,40 @@ function isTimeoutError(err: unknown): boolean {
   return false;
 }
 
+/** Default seed used for deterministic completions so repeat runs are stable. */
+const DEFAULT_SEED = 42;
+
 export interface CompletionOptions {
   /** Per-request timeout in milliseconds. */
   timeoutMs?: number;
   /** Number of automatic retries the OpenAI client performs on transient errors. */
   maxRetries?: number;
+  /**
+   * Opt-in deterministic generation: pins a fixed seed and the lowest
+   * temperature so repeat runs on identical input stay stable. If the model
+   * rejects either parameter, the call falls back to progressively fewer
+   * pinned settings instead of failing.
+   */
+  deterministic?: boolean;
+  /** Fixed seed to pin when {@link CompletionOptions.deterministic} is set. */
+  seed?: number;
+}
+
+/**
+ * Whether an error looks like the model rejecting a request parameter (e.g. a
+ * reasoning model that does not accept `temperature` or `seed`). Used to decide
+ * whether it is safe to retry with fewer pinned settings.
+ */
+function isUnsupportedParamError(err: unknown): boolean {
+  const status =
+    typeof err === "object" && err !== null && "status" in err
+      ? (err as { status?: unknown }).status
+      : undefined;
+  const message = err instanceof Error ? err.message : String(err);
+  if (status !== 400 && status !== 422) return false;
+  return /unsupported|not supported|unknown|unrecognized|invalid|does not support|temperature|seed/i.test(
+    message,
+  );
 }
 
 export async function jsonCompletion<T>(
@@ -46,22 +79,49 @@ export async function jsonCompletion<T>(
   const {
     timeoutMs = DEFAULT_TIMEOUT_MS,
     maxRetries = DEFAULT_MAX_RETRIES,
+    deterministic = false,
+    seed = DEFAULT_SEED,
   } = options;
+
+  const baseParams: ChatCompletionCreateParams = {
+    model: MODEL,
+    max_completion_tokens: 8192,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+  };
+
+  // Most deterministic settings first; fall back to fewer pinned params only if
+  // the model rejects them so a picky reasoning model still succeeds.
+  const attempts: ChatCompletionCreateParams[] = deterministic
+    ? [{ ...baseParams, seed, temperature: 0 }, { ...baseParams, seed }, baseParams]
+    : [baseParams];
 
   let raw = "";
   try {
-    const completion = await openai.chat.completions.create(
-      {
-        model: MODEL,
-        max_completion_tokens: 8192,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-      },
-      { timeout: timeoutMs, maxRetries },
-    );
-    raw = completion.choices[0]?.message?.content?.trim() ?? "";
+    let lastErr: unknown;
+    let done = false;
+    for (let i = 0; i < attempts.length; i++) {
+      try {
+        const completion = await openai.chat.completions.create(attempts[i], {
+          timeout: timeoutMs,
+          maxRetries,
+        });
+        // We never request streaming, so the response is a ChatCompletion.
+        raw =
+          "choices" in completion
+            ? (completion.choices[0]?.message?.content?.trim() ?? "")
+            : "";
+        done = true;
+        break;
+      } catch (err) {
+        lastErr = err;
+        const isLast = i === attempts.length - 1;
+        if (isLast || !isUnsupportedParamError(err)) throw err;
+      }
+    }
+    if (!done && lastErr) throw lastErr;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     throw new AiError(

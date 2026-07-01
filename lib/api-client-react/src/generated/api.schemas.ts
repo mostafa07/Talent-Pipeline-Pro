@@ -856,6 +856,11 @@ export interface LeaderboardEntry {
   screeningFlag?: string | null;
 }
 
+export interface AnalyzeApplicationInput {
+  /** When true, always recompute the analysis with the AI model even if a stored analysis for the current inputs already exists. When false or omitted, a stored analysis is reused unchanged when the candidate and job inputs have not changed. */
+  force?: boolean;
+}
+
 export interface EmailDraftInput {
   /** outreach or status_change */
   kind: string;

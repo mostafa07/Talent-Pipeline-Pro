@@ -8,6 +8,7 @@
 
 export * from './activityItem';
 export * from './aiBreakdown';
+export * from './analyzeApplicationInput';
 export * from './application';
 export * from './applicationDetail';
 export * from './applicationInput';

@@ -1193,10 +1193,15 @@ export const DeleteApplicationResponse = zod.void()
 
 
 /**
+ * Returns the stored analysis unchanged when the candidate and job inputs have not changed since the last run. Recomputes with the AI model only when there is no prior analysis, the inputs changed, or `force` is true.
  * @summary Run AI analysis of the candidate against the job requirements
  */
 export const AnalyzeApplicationParams = zod.object({
   "applicationId": zod.coerce.number()
+})
+
+export const AnalyzeApplicationBody = zod.object({
+  "force": zod.boolean().optional().describe('When true, always recompute the analysis with the AI model even if a stored analysis for the current inputs already exists. When false or omitted, a stored analysis is reused unchanged when the candidate and job inputs have not changed.')
 })
 
 export const AnalyzeApplicationResponse = zod.object({

@@ -353,15 +353,17 @@ export default function ApplicationDetail() {
     );
   };
 
-  const handleAnalyze = () => {
+  const handleAnalyze = (force = false) => {
     analyzeApplication.mutate(
-      { applicationId: id },
+      { applicationId: id, data: { force } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({
             queryKey: getGetApplicationQueryKey(id),
           });
-          toast({ title: "AI analysis complete." });
+          toast({
+            title: force ? "AI analysis recomputed." : "AI analysis complete.",
+          });
         },
         onError: () =>
           toast({
@@ -528,17 +530,34 @@ export default function ApplicationDetail() {
                 </div>
               )}
 
-              <Button
-                onClick={handleAnalyze}
-                isLoading={analyzeApplication.isPending}
-              >
-                {!analyzeApplication.isPending && <Sparkles className="w-4 h-4" />}
-                {analyzeApplication.isPending
-                  ? "Analyzing..."
-                  : application.aiSummary
-                    ? "Re-run Analysis"
-                    : "Analyze with AI"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  onClick={() => handleAnalyze(false)}
+                  isLoading={analyzeApplication.isPending}
+                >
+                  {!analyzeApplication.isPending && <Sparkles className="w-4 h-4" />}
+                  {analyzeApplication.isPending
+                    ? "Analyzing..."
+                    : application.aiSummary
+                      ? "Refresh Analysis"
+                      : "Analyze with AI"}
+                </Button>
+                {application.aiSummary && (
+                  <Button
+                    variant="outline"
+                    onClick={() => handleAnalyze(true)}
+                    disabled={analyzeApplication.isPending}
+                  >
+                    Force New Analysis
+                  </Button>
+                )}
+              </div>
+              {application.aiSummary && (
+                <p className="text-xs text-muted-foreground">
+                  Refresh reuses the saved result when the candidate and job are
+                  unchanged. Force New Analysis always recomputes.
+                </p>
+              )}
             </CardContent>
           </Card>
 

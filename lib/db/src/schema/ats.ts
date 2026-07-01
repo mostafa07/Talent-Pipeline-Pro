@@ -244,6 +244,7 @@ export const applicationsTable = pgTable("applications", {
   aiScore: integer("ai_score"),
   aiSummary: text("ai_summary"),
   aiBreakdown: jsonb("ai_breakdown").$type<AiBreakdown>(),
+  aiInputFingerprint: text("ai_input_fingerprint"),
   screeningFlag: screeningFlagEnum("screening_flag"),
   position: integer("position").notNull().default(0),
   appliedAt: timestamp("applied_at", { withTimezone: true })

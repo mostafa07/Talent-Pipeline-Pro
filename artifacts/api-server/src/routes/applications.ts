@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import {
@@ -39,6 +40,7 @@ import {
   UpdateApplicationResponse,
   DeleteApplicationParams,
   AnalyzeApplicationParams,
+  AnalyzeApplicationBody,
   AnalyzeApplicationResponse,
   ListNotesParams,
   ListNotesResponse,
@@ -536,6 +538,7 @@ router.delete("/applications/:applicationId", async (req, res) => {
 
 router.post("/applications/:applicationId/analyze", async (req, res) => {
   const { applicationId } = AnalyzeApplicationParams.parse(req.params);
+  const { force = false } = AnalyzeApplicationBody.parse(req.body ?? {});
   const ctx = await companyIdForApplication(applicationId);
   const member = await requireMember(req, res, ctx?.companyId);
   if (!member) return;
@@ -575,6 +578,31 @@ router.post("/applications/:applicationId/analyze", async (req, res) => {
     .filter(Boolean)
     .join("\n");
 
+  // Stable fingerprint of the exact inputs that feed the analysis. If it matches
+  // the stored fingerprint and a prior analysis exists, the stored result is
+  // still valid and can be reused without calling the model again.
+  const inputFingerprint = createHash("sha256")
+    .update(`JOB:\n${jobProfile}\n\nCANDIDATE:\n${candidateProfile}`)
+    .digest("hex");
+
+  const hasStoredAnalysis =
+    row.app.aiScore != null &&
+    row.app.aiSummary != null &&
+    row.app.aiBreakdown != null;
+
+  if (
+    !force &&
+    hasStoredAnalysis &&
+    row.app.aiInputFingerprint === inputFingerprint
+  ) {
+    res.json(
+      AnalyzeApplicationResponse.parse(
+        serializeApplication(row.app, row.candidate, row.job.title),
+      ),
+    );
+    return;
+  }
+
   let aiScore: number;
   let aiSummary: string;
   let aiBreakdown: AiBreakdown;
@@ -591,8 +619,26 @@ router.post("/applications/:applicationId/analyze", async (req, res) => {
       recommendation?: string;
       screeningFlag?: string;
     }>(
-      'You are an expert technical recruiter. Evaluate how well a candidate matches a job. Respond ONLY with a compact JSON object (no markdown fences) of the form {"score": <integer 0-100 overall fit>, "summary": "<2-4 sentence assessment>", "skillsMatch": <integer 0-100>, "experienceMatch": <integer 0-100>, "strengths": ["<short strength>", ...], "gaps": ["<short gap>", ...], "recommendation": "<one of: strong_hire, hire, maybe, no_hire>", "screeningFlag": "<one of: recommended, review, unlikely>"}. Always provide non-empty summary, strengths, gaps, and recommendation.',
+      [
+        "You are an expert technical recruiter evaluating how well a candidate matches a job.",
+        "Score strictly and consistently using this fixed rubric so identical inputs always produce the same result:",
+        "- score / skillsMatch / experienceMatch are integers 0-100.",
+        "- 85-100 = excellent fit (meets/exceeds nearly all core requirements).",
+        "- 70-84 = strong fit (meets most core requirements, minor gaps).",
+        "- 45-69 = partial fit (meets some requirements, notable gaps).",
+        "- 20-44 = weak fit (few requirements met).",
+        "- 0-19 = no meaningful fit.",
+        "- score reflects overall fit; skillsMatch reflects required skills/tech coverage; experienceMatch reflects seniority and years/domain relevance.",
+        "- recommendation maps from score: >=85 strong_hire, 70-84 hire, 45-69 maybe, <45 no_hire.",
+        "- screeningFlag maps from score: >=70 recommended, 45-69 review, <45 unlikely.",
+        "- Base every judgment ONLY on the provided job and candidate text. Do not invent facts. If information is missing, treat the requirement as unmet rather than assuming.",
+        "- When torn between two adjacent bands, choose the lower band (conservative tie-breaking).",
+        "- Keep strengths and gaps as short, concrete, deduplicated phrases in order of importance.",
+        'Respond ONLY with a compact JSON object (no markdown fences) of the form {"score": <int 0-100>, "summary": "<2-4 sentence assessment>", "skillsMatch": <int 0-100>, "experienceMatch": <int 0-100>, "strengths": ["<short strength>", ...], "gaps": ["<short gap>", ...], "recommendation": "<one of: strong_hire, hire, maybe, no_hire>", "screeningFlag": "<one of: recommended, review, unlikely>"}.',
+        "Always provide a non-empty summary, at least one strength, at least one gap, and a recommendation.",
+      ].join("\n"),
       `JOB:\n${jobProfile}\n\nCANDIDATE:\n${candidateProfile}`,
+      { deterministic: true },
     );
 
     const summary = typeof parsed.summary === "string" ? parsed.summary.trim() : "";
@@ -637,7 +683,13 @@ router.post("/applications/:applicationId/analyze", async (req, res) => {
 
   const [app] = await db
     .update(applicationsTable)
-    .set({ aiScore, aiSummary, aiBreakdown, screeningFlag })
+    .set({
+      aiScore,
+      aiSummary,
+      aiBreakdown,
+      screeningFlag,
+      aiInputFingerprint: inputFingerprint,
+    })
     .where(eq(applicationsTable.id, applicationId))
     .returning();
 

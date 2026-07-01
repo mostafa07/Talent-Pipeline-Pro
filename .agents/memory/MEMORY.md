@@ -9,4 +9,5 @@
 - [Replit Stripe integration gotchas](stripe-replit-integration.md) — connection field is `secret` not `secret_key`; externalize `stripe-replit-sync` in esbuild or migrations silently skip (stripe.accounts missing).
 - [Shared demo workspace](shared-demo-workspace.md) — `companies.is_demo` flag makes one shared editable PRO demo; requireMember grants admin to everyone for it; never downgrade/delete it.
 - [Inline PDF viewer on mobile](inline-pdf-viewer-mobile.md) — render PDFs via platform-split PdfView.web(iframe)/PdfView.native(react-native-webview); never import webview in a shared file; storage objects need no auth.
+- [AI analysis consistency](ai-analysis-consistency.md) — reproducible AI results via input-fingerprint reuse (no re-call on match) + best-effort seed/temp=0 with 400/422 param fallback; fingerprint is the hard guarantee.
 - [api-server integration tests](api-server-integration-tests.md) — Vitest+Supertest hit the live DB; mock email/openai/sourcing lib modules (vi.hoisted+vi.mock) to test send/AI branches deterministically; capture candidate_sid cookie manually.

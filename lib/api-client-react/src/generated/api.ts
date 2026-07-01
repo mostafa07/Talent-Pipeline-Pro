@@ -21,6 +21,7 @@ import type {
 
 import type {
   ActivityItem,
+  AnalyzeApplicationInput,
   Application,
   ApplicationDetail,
   ApplicationInput,
@@ -3596,16 +3597,18 @@ export const getAnalyzeApplicationUrl = (applicationId: number,) => {
 }
 
 /**
+ * Returns the stored analysis unchanged when the candidate and job inputs have not changed since the last run. Recomputes with the AI model only when there is no prior analysis, the inputs changed, or `force` is true.
  * @summary Run AI analysis of the candidate against the job requirements
  */
-export const analyzeApplication = async (applicationId: number, options?: RequestInit): Promise<Application> => {
+export const analyzeApplication = async (applicationId: number,
+    analyzeApplicationInput?: AnalyzeApplicationInput, options?: RequestInit): Promise<Application> => {
 
   return customFetch<Application>(getAnalyzeApplicationUrl(applicationId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(analyzeApplicationInput)
   }
 );}
 
@@ -3613,8 +3616,8 @@ export const analyzeApplication = async (applicationId: number, options?: Reques
 
 
 export const getAnalyzeApplicationMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeApplication>>, TError,{applicationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof analyzeApplication>>, TError,{applicationId: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeApplication>>, TError,{applicationId: number;data?: BodyType<AnalyzeApplicationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof analyzeApplication>>, TError,{applicationId: number;data?: BodyType<AnalyzeApplicationInput>}, TContext> => {
 
 const mutationKey = ['analyzeApplication'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -3626,10 +3629,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeApplication>>, {applicationId: number}> = (props) => {
-          const {applicationId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeApplication>>, {applicationId: number;data?: BodyType<AnalyzeApplicationInput>}> = (props) => {
+          const {applicationId,data} = props ?? {};
 
-          return  analyzeApplication(applicationId,requestOptions)
+          return  analyzeApplication(applicationId,data,requestOptions)
         }
 
 
@@ -3640,18 +3643,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AnalyzeApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof analyzeApplication>>>
-
+    export type AnalyzeApplicationMutationBody = BodyType<AnalyzeApplicationInput> | undefined
     export type AnalyzeApplicationMutationError = ErrorType<unknown>
 
     /**
  * @summary Run AI analysis of the candidate against the job requirements
  */
 export const useAnalyzeApplication = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeApplication>>, TError,{applicationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeApplication>>, TError,{applicationId: number;data?: BodyType<AnalyzeApplicationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof analyzeApplication>>,
         TError,
-        {applicationId: number},
+        {applicationId: number;data?: BodyType<AnalyzeApplicationInput>},
         TContext
       > => {
       return useMutation(getAnalyzeApplicationMutationOptions(options));

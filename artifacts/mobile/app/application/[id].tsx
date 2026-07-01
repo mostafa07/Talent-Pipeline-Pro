@@ -243,10 +243,11 @@ export default function ApplicationDetailScreen() {
     );
   }
 
-  function runAnalysis() {
+  function runAnalysis(force = false) {
+    if (analyze.isPending) return;
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     analyze.mutate(
-      { applicationId },
+      { applicationId, data: { force } },
       { onSuccess: () => invalidate([getGetApplicationQueryKey(applicationId)]) },
     );
   }
@@ -377,14 +378,29 @@ export default function ApplicationDetailScreen() {
                 Run an AI analysis to score this candidate against the job requirements.
               </Text>
             )}
-            <View style={{ marginTop: 12 }}>
+            <View style={{ marginTop: 12, gap: 8 }}>
               <Button
-                label={analyze.isPending ? "Analyzing" : typeof app.aiScore === "number" ? "Re-run analysis" : "Analyze with AI"}
+                label={analyze.isPending ? "Analyzing" : typeof app.aiScore === "number" ? "Refresh analysis" : "Analyze with AI"}
                 icon="zap"
-                onPress={runAnalysis}
+                onPress={() => runAnalysis(false)}
                 loading={analyze.isPending}
                 testID="analyze-button"
               />
+              {typeof app.aiScore === "number" ? (
+                <>
+                  <Button
+                    label="Force new analysis"
+                    icon="refresh-cw"
+                    variant="secondary"
+                    onPress={() => runAnalysis(true)}
+                    disabled={analyze.isPending}
+                    testID="force-analyze-button"
+                  />
+                  <Text style={[styles.aiSummary, { color: colors.mutedForeground }]}>
+                    Refresh reuses the saved result when the candidate and job are unchanged. Force new analysis always recomputes.
+                  </Text>
+                </>
+              ) : null}
             </View>
           </View>
         </Section>

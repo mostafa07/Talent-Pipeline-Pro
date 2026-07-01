@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetApplicationQueryKey,
+  getGetCandidateQueryKey,
   getListEmailsQueryKey,
   getListFeedbackQueryKey,
   getListInterviewsQueryKey,
@@ -14,6 +15,7 @@ import {
   useCreateNote,
   useDraftEmail,
   useGetApplication,
+  useGetCandidate,
   useListEmails,
   useListFeedback,
   useListInterviews,
@@ -27,6 +29,7 @@ import {
   type FeedbackSummary,
   type Interview,
   type Note,
+  type Resume,
   type Stage,
 } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
@@ -35,6 +38,7 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -47,18 +51,22 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { ResumeViewer } from "@/components/ResumeViewer";
 import {
   Avatar,
   Badge,
   Button,
+  Card,
   ErrorState,
   LoadingState,
   appStatusTone,
+  formatDate,
   recommendationTone,
   relativeTime,
   titleCase,
 } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
+import { getApiBaseUrl } from "@/lib/auth";
 
 const RECOMMENDATIONS = ["hire", "maybe", "no_hire"] as const;
 type Recommendation = (typeof RECOMMENDATIONS)[number];
@@ -98,6 +106,12 @@ export default function ApplicationDetailScreen() {
   const interviewsQuery = useListInterviews(applicationId);
   const emailsQuery = useListEmails(applicationId);
 
+  const candidateId = app?.candidateId ?? 0;
+  const candidateQuery = useGetCandidate(candidateId, {
+    query: { enabled: !!candidateId, queryKey: getGetCandidateQueryKey(candidateId) },
+  });
+  const resumes: Resume[] = candidateQuery.data?.resumes ?? [];
+
   const stages: Stage[] = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
   const notes: Note[] = notesQuery.data ?? [];
   const feedback: Feedback[] = feedbackQuery.data ?? [];
@@ -114,6 +128,14 @@ export default function ApplicationDetailScreen() {
   const [emailOpen, setEmailOpen] = useState(false);
   const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummary | null>(null);
   const [emailDraft, setEmailDraft] = useState<{ subject: string; body: string } | null>(null);
+  const [viewerResume, setViewerResume] = useState<Resume | null>(null);
+
+  function openResumeExternally(fileUrl: string) {
+    const url = fileUrl.startsWith("/objects/")
+      ? `${getApiBaseUrl()}/api/storage${fileUrl}`
+      : fileUrl;
+    Linking.openURL(url);
+  }
 
   const updateApp = useUpdateApplication();
   const createNote = useCreateNote();
@@ -403,6 +425,56 @@ export default function ApplicationDetailScreen() {
               ) : null}
             </View>
           </View>
+        </Section>
+
+        {/* Documents / Resume */}
+        <Section title={`Documents (${resumes.length})`} colors={colors}>
+          {candidateQuery.isLoading ? (
+            <ActivityIndicator size="small" color={colors.mutedForeground} />
+          ) : candidateQuery.isError ? (
+            <Text style={[styles.empty, { color: colors.mutedForeground }]}>
+              Could not load resumes.
+            </Text>
+          ) : resumes.length === 0 ? (
+            <Text style={[styles.empty, { color: colors.mutedForeground }]}>
+              No resume on file for this candidate.
+            </Text>
+          ) : (
+            resumes.map((r) => (
+              <Card key={r.id}>
+                <Pressable
+                  style={styles.resumeRow}
+                  onPress={() => setViewerResume(r)}
+                  testID={`resume-view-${r.id}`}
+                >
+                  <View style={[styles.fileIcon, { backgroundColor: colors.secondary, borderRadius: colors.radius }]}>
+                    <Feather name="file-text" size={18} color={colors.mutedForeground} />
+                  </View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={[styles.resumeTitle, { color: colors.foreground }]} numberOfLines={1}>
+                      {r.fileName}
+                    </Text>
+                    <Text style={[styles.resumeMeta, { color: colors.mutedForeground }]}>
+                      Version {r.version} · {formatDate(r.createdAt)}
+                    </Text>
+                  </View>
+                  <Feather name="eye" size={18} color={colors.mutedForeground} />
+                  {r.fileUrl ? (
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        openResumeExternally(r.fileUrl!);
+                      }}
+                      hitSlop={10}
+                      testID={`resume-download-${r.id}`}
+                    >
+                      <Feather name="download" size={18} color={colors.mutedForeground} />
+                    </Pressable>
+                  ) : null}
+                </Pressable>
+              </Card>
+            ))
+          )}
         </Section>
 
         {/* Notes */}
@@ -760,6 +832,11 @@ export default function ApplicationDetailScreen() {
         </Section>
       </KeyboardAwareScrollViewCompat>
 
+      <ResumeViewer
+        resume={viewerResume}
+        visible={viewerResume !== null}
+        onClose={() => setViewerResume(null)}
+      />
       <ScheduleInterviewModal
         visible={scheduleOpen}
         onClose={() => setScheduleOpen(false)}
@@ -1101,6 +1178,10 @@ const styles = StyleSheet.create({
   aiScoreRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   aiScore: { fontSize: 16, fontFamily: "Inter_700Bold" },
   aiSummary: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 21 },
+  resumeRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  fileIcon: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
+  resumeTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  resumeMeta: { fontSize: 13, fontFamily: "Inter_400Regular" },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   input: { flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 15, fontFamily: "Inter_400Regular" },
   sendBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

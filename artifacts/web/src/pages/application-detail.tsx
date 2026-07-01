@@ -3,6 +3,8 @@ import { useParams, Link } from "wouter";
 import { 
   useGetApplication, 
   getGetApplicationQueryKey,
+  useGetCandidate,
+  getGetCandidateQueryKey,
   useListNotes,
   useListInterviews,
   useListFeedback,
@@ -20,13 +22,15 @@ import {
   getListInterviewsQueryKey,
   getListFeedbackQueryKey,
   getListStagesQueryKey,
-  getListEmailsQueryKey
+  getListEmailsQueryKey,
+  type Resume
 } from "@workspace/api-client-react";
+import { ResumeViewer } from "@/components/resume-viewer";
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format, formatDistanceToNow } from "date-fns";
-import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send, Sparkles, Mail, FileText, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
+import { Bot, MessageSquare, Calendar as CalendarIcon, ThumbsUp, ThumbsDown, HelpCircle, Send, Sparkles, Mail, FileText, CheckCircle2, AlertTriangle, XCircle, Eye, Download } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,6 +105,13 @@ export default function ApplicationDetail() {
   const queryClient = useQueryClient();
 
   const [newNote, setNewNote] = useState("");
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerResume, setViewerResume] = useState<Resume | null>(null);
+
+  const openViewer = (resume: Resume) => {
+    setViewerResume(resume);
+    setViewerOpen(true);
+  };
 
   const { data: application, isLoading: isAppLoading } = useGetApplication(
     id,
@@ -140,6 +151,22 @@ export default function ApplicationDetail() {
     id,
     { query: { enabled: !!id, queryKey: getListEmailsQueryKey(id) } }
   );
+
+  const candidateId = application?.candidateId ?? 0;
+  const {
+    data: candidateDetail,
+    isLoading: isResumesLoading,
+    isError: isResumesError,
+  } = useGetCandidate(
+    candidateId,
+    {
+      query: {
+        enabled: !!candidateId,
+        queryKey: getGetCandidateQueryKey(candidateId),
+      },
+    }
+  );
+  const resumes = candidateDetail?.resumes ?? [];
 
   const createNote = useCreateNote();
   const createInterview = useCreateInterview();
@@ -567,6 +594,7 @@ export default function ApplicationDetail() {
               <TabsTrigger value="feedback" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Feedback ({feedbacks.length})</TabsTrigger>
               <TabsTrigger value="interviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Interviews ({interviews.length})</TabsTrigger>
               <TabsTrigger value="emails" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Emails ({emails.length})</TabsTrigger>
+              <TabsTrigger value="resume" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-6 py-3">Resume ({resumes.length})</TabsTrigger>
             </TabsList>
             
             <TabsContent value="notes" className="pt-6 space-y-6">
@@ -939,6 +967,81 @@ export default function ApplicationDetail() {
                 </div>
               ) : (
                 <div className="text-center py-10 text-muted-foreground border border-dashed rounded-lg">No emails sent yet.</div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="resume" className="pt-6 space-y-6">
+              {isResumesLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-16 rounded-lg" />
+                  <Skeleton className="h-16 rounded-lg" />
+                </div>
+              ) : isResumesError ? (
+                <ErrorState
+                  title="Failed to load resumes"
+                  description="Something went wrong while fetching this candidate's resumes."
+                />
+              ) : resumes.length ? (
+                <div className="space-y-3">
+                  {resumes.map((resume) => (
+                    <div
+                      key={resume.id}
+                      className="flex items-center justify-between p-3 border rounded-lg bg-muted/20"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openViewer(resume)}
+                        className="flex items-center gap-3 overflow-hidden text-left rounded-md -m-1 p-1 hover:bg-muted/60 transition-colors"
+                        title="Open in viewer"
+                      >
+                        <div className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div
+                            className="text-sm font-medium truncate"
+                            title={resume.fileName}
+                          >
+                            {resume.fileName}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            v{resume.version} •{" "}
+                            {format(new Date(resume.createdAt), "MMM d, yyyy")}
+                          </div>
+                        </div>
+                      </button>
+                      <div className="flex items-center flex-shrink-0">
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          onClick={() => openViewer(resume)}
+                          className="h-auto px-2 py-1"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          View
+                        </Button>
+                        {resume.fileUrl && (
+                          <a
+                            href={
+                              resume.fileUrl.startsWith("/objects/")
+                                ? `/api/storage${resume.fileUrl}`
+                                : resume.fileUrl
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Download"
+                            className="p-2 text-muted-foreground hover:text-foreground"
+                          >
+                            <Download className="w-4 h-4" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10 text-muted-foreground border border-dashed rounded-lg">No resume on file for this candidate.</div>
               )}
             </TabsContent>
           </Tabs>
@@ -1321,6 +1424,12 @@ export default function ApplicationDetail() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ResumeViewer
+        resume={viewerResume}
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+      />
     </PageTransition>
   );
 }

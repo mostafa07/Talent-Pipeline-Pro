@@ -11,3 +11,5 @@
 - [Inline PDF viewer on mobile](inline-pdf-viewer-mobile.md) — render PDFs via platform-split PdfView.web(iframe)/PdfView.native(react-native-webview); never import webview in a shared file; storage objects need no auth.
 - [AI analysis consistency](ai-analysis-consistency.md) — reproducible AI results via input-fingerprint reuse (no re-call on match) + best-effort seed/temp=0 with 400/422 param fallback; fingerprint is the hard guarantee.
 - [api-server integration tests](api-server-integration-tests.md) — Vitest+Supertest hit the live DB; mock email/openai/sourcing lib modules (vi.hoisted+vi.mock) to test send/AI branches deterministically; capture candidate_sid cookie manually.
+- [jest-expo component tests](jest-expo-harness.md) — mobile component tests need jest-expo preset (don't override transformIgnorePatterns), inline safe-area mock, and mocked native @/ imports; exclude test files from tsconfig.
+- [Mobile Expo UI test auth](mobile-ui-test-auth.md) — web build gives the test agent no bearer token and deep-links hit the web app; seed dev DB for a fixed OIDC sub, log in, navigate via in-app testID taps.
